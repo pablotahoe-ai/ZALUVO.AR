@@ -9,3 +9,4 @@ _SUBIR_A_NETLIFY/
 Thumbs.db
 node_modules/
 .netlify/
+_to_delete/

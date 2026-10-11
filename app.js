@@ -341,9 +341,9 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.05;
 
-    var BG = 0x060913, H = 3.8;
+    var BG = 0x0e0c0b, H = 3.8;
     var camera = new T.PerspectiveCamera(60, 1, 0.05, 140);
     camera.rotation.order = 'YXZ';
     var maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -405,78 +405,105 @@
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, w, h);
     });
 
-    /* --- entorno para reflejos (metal del carrito, piso brillante) --- */
+    /* --- entorno para reflejos: sala neutra cálida (sin colores de neón) --- */
     var envMap = (function () {
       var pm = new T.PMREMGenerator(renderer);
       var es = new T.Scene();
-      es.background = new T.Color(0x0a1020);
+      es.background = new T.Color(0x1a1714);
       var mk = function (w, h, x, y, z, ry, rx, col) {
         var m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col, side: T.DoubleSide }));
         m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); es.add(m);
       };
-      for (var i = -3; i <= 3; i++) mk(0.6, 10, i * 2.2, 5, 0, 0, Math.PI / 2, 0xffffff);
-      mk(12, 3, 0, 1.5, -8, 0, 0, 0x2a4a7a); mk(12, 3, 0, 1.5, 8, Math.PI, 0, 0x1a2a48);
-      mk(8, 2, -8, 2, 0, Math.PI / 2, 0, 0xff6a2b); mk(8, 2, 8, 2, 0, -Math.PI / 2, 0, 0x4a6fa5);
-      var rt = pm.fromScene(es, 0.03);
+      for (var i = -3; i <= 3; i++) mk(0.5, 10, i * 2.2, 5, 0, 0, Math.PI / 2, 0xfff1dd);
+      mk(16, 4, 0, 1.5, -8, 0, 0, 0x6b5a48); mk(16, 4, 0, 1.5, 8, Math.PI, 0, 0x4a4038);
+      mk(16, 4, -8, 1.5, 0, Math.PI / 2, 0, 0x8a8178); mk(16, 4, 8, 1.5, 0, -Math.PI / 2, 0, 0x8a8178);
+      mk(16, 16, 0, -1, 0, 0, Math.PI / 2, 0x2b2622);
+      var rt = pm.fromScene(es, 0.04);
       pm.dispose();
       return rt.texture;
     })();
 
-    /* --- materiales compartidos --- */
+    /* --- texturas realistas (jpg livianos, embebidos en img-data.js) --- */
+    var TX = {};
+    function rtex(name, color) {
+      var k = name + (color ? '' : '_lin');
+      if (!TX[k]) {
+        var t = loader.load(tex('assets/tex/' + name + '.jpg'));
+        t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = maxAniso;
+        if (color) t.encoding = T.sRGBEncoding;
+        TX[k] = t;
+      }
+      return TX[k];
+    }
+    function pbr(name, o) {
+      o = o || {};
+      var m = new T.MeshStandardMaterial({
+        map: rtex(name, true), color: o.color || 0xffffff,
+        roughness: o.rough != null ? o.rough : 0.7, metalness: o.metal || 0,
+        envMap: envMap, envMapIntensity: o.env != null ? o.env : 0.5
+      });
+      if (o.normal) { m.normalMap = rtex(o.normal, false); m.normalScale = new T.Vector2(o.ns || 0.6, o.ns || 0.6); }
+      return m;
+    }
+    // UV en metros (mundo) para que la textura tenga la misma escala en todas las piezas
+    function WP(w, h, cx, cy, S) {
+      var g = new T.PlaneGeometry(w, h), p = g.attributes.position, uv = g.attributes.uv;
+      for (var i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + (cx || 0)) / S, (p.getY(i) + (cy || 0)) / S);
+      uv.needsUpdate = true; return g;
+    }
+    var MAT = {
+      floor: pbr('concrete', { color: 0xa29d97, rough: 0.38, env: 0.75, normal: 'concrete_n', ns: 0.25 }),
+      cement: pbr('microcement', { color: 0xb5aea5, rough: 0.85, env: 0.25, normal: 'microcement_n', ns: 0.5 }),
+      walnut: pbr('walnut', { rough: 0.6, env: 0.35, normal: 'walnut_n', ns: 0.8 }),
+      oak: pbr('oak', { rough: 0.5, env: 0.4, normal: 'oak_n', ns: 0.35 }),
+      ceil: pbr('ceiling', { rough: 0.95, env: 0.1 }),
+      bronze: new T.MeshStandardMaterial({ color: 0x2a2622, metalness: 0.85, roughness: 0.38, envMap: envMap, envMapIntensity: 0.9 }),
+      steel: new T.MeshStandardMaterial({ color: 0xc8c6c2, metalness: 1, roughness: 0.28, envMap: envMap, envMapIntensity: 1 }),
+      plaster: new T.MeshStandardMaterial({ color: 0xe9e5de, roughness: 0.75, envMap: envMap, envMapIntensity: 0.3 }),
+      charcoal: new T.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.55, metalness: 0.2, envMap: envMap, envMapIntensity: 0.5 }),
+      glass: new T.MeshStandardMaterial({ color: 0x2a2d30, metalness: 0.9, roughness: 0.04, transparent: true, opacity: 0.32, envMap: envMap, envMapIntensity: 1.4, depthWrite: false })
+    };
+
+    /* --- materiales compartidos (carrito) --- */
     var M = {
       chrome: new T.MeshStandardMaterial({ color: 0xe8edf5, metalness: 1, roughness: 0.18, envMap: envMap, envMapIntensity: 1.2 }),
-      satin: new T.MeshStandardMaterial({ color: 0x2a3550, metalness: 0.7, roughness: 0.35, envMap: envMap }),
+      satin: MAT.bronze,
       navyGloss: new T.MeshStandardMaterial({ color: 0x0b1b33, metalness: 0.2, roughness: 0.3, envMap: envMap }),
-      cream: new T.MeshStandardMaterial({ color: 0xf1eee7, metalness: 0, roughness: 0.4, envMap: envMap, envMapIntensity: 0.4 }),
+      cream: MAT.plaster,
       orange: new T.MeshStandardMaterial({ color: 0xff6a2b, metalness: 0.1, roughness: 0.35, envMap: envMap, envMapIntensity: 0.5 }),
-      dark: new T.MeshStandardMaterial({ color: 0x0c1220, metalness: 0.3, roughness: 0.5, envMap: envMap, envMapIntensity: 0.5 })
+      dark: MAT.charcoal
     };
     function led(col) { return new T.MeshBasicMaterial({ color: col, toneMapped: false }); }
 
-    function floorMaterial(rx, ry) {
-      var t = ctex(1024, 1024, function (g, w, h) {
-        g.fillStyle = '#0d1424'; g.fillRect(0, 0, w, h);
-        var id = g.getImageData(0, 0, w, h), d = id.data;
-        for (var i = 0; i < d.length; i += 4) { var n = (Math.random() - 0.5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-        g.putImageData(id, 0, 0);
-        g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3;
-        for (var k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * 512, 0); g.lineTo(k * 512, h); g.stroke(); g.beginPath(); g.moveTo(0, k * 512); g.lineTo(w, k * 512); g.stroke(); }
-        g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 1;
-        for (var q = 0; q <= 2; q++) { g.beginPath(); g.moveTo(q * 512 + 2, 0); g.lineTo(q * 512 + 2, h); g.stroke(); }
-      });
-      t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry);
-      return new T.MeshStandardMaterial({ map: t, color: 0x9aa6bd, roughness: 0.32, metalness: 0.15, envMap: envMap, envMapIntensity: 0.28 });
+    /* sombras de contacto / oclusión horneadas (planos con degradé, cero costo) */
+    var blobTex = ctex(128, 128, function (g) {
+      var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(0,0,0,.85)'); gr.addColorStop(0.5, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    });
+    var aoTex = ctex(8, 128, function (g, w, h) {
+      var gr = g.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(0.35, 'rgba(0,0,0,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    function shadowBlob(parent, w, d, x, y, z, op) {
+      var m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: op || 0.8, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(x, y || 0.003, z); m.renderOrder = 1; parent.add(m); return m;
     }
-    function wallMaterial(len, tint) {
-      var t = ctex(512, 512, function (g, w, h) {
-        g.fillStyle = '#0a1120'; g.fillRect(0, 0, w, h);
-        for (var i = 0; i < 8; i++) {
-          var gr = g.createLinearGradient(i * 64, 0, i * 64 + 64, 0);
-          gr.addColorStop(0, 'rgba(255,255,255,.035)'); gr.addColorStop(0.5, 'rgba(255,255,255,.0)'); gr.addColorStop(1, 'rgba(0,0,0,.35)');
-          g.fillStyle = gr; g.fillRect(i * 64, 0, 64, h);
-        }
-        var v = g.createLinearGradient(0, 0, 0, h);
-        v.addColorStop(0, tint || 'rgba(74,111,165,.18)'); v.addColorStop(0.6, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.4)');
-        g.fillStyle = v; g.fillRect(0, 0, w, h);
-      });
-      t.wrapS = T.RepeatWrapping; t.repeat.set(len / 3, 1);
-      return new T.MeshStandardMaterial({ map: t, roughness: 0.7, metalness: 0.1 });
-    }
-    function ceilingMaterial(rx, ry) {
-      var t = ctex(512, 512, function (g, w, h) {
-        g.fillStyle = '#05080f'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#0c1322'; g.fillRect(24, 24, w - 48, h - 48);
-        g.fillStyle = '#05080f'; g.fillRect(40, 40, w - 80, h - 80);
-      });
-      t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry);
-      return new T.MeshStandardMaterial({ map: t, roughness: 1 });
+    // franja de oclusión donde la pared toca el piso. (x,z)=base de la pared, (nx,nz)=normal hacia el ambiente
+    var aoMat = new T.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: 0.7, depthWrite: false, side: T.DoubleSide });
+    function aoStrip(parent, len, x, z, nx, nz) {
+      var g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(nx, nz); parent.add(g);
+      var w = new T.Mesh(new T.PlaneGeometry(len, 0.45), aoMat); w.position.set(0, 0.225, 0.006); g.add(w);
+      var f = new T.Mesh(new T.PlaneGeometry(len, 0.55), aoMat); f.rotation.x = Math.PI / 2; f.position.set(0, 0.005, 0.275); g.add(f);
+      return g;
     }
     function ceilingLight(scene, x, z, len, width) {
-      var l = new T.Mesh(new T.BoxGeometry(width || 0.22, 0.04, len), led(0xf2f6ff));
+      var l = new T.Mesh(new T.BoxGeometry(width || 0.22, 0.04, len), led(0xfff3e2));
       l.position.set(x, H - 0.03, z); scene.add(l);
-      var halo = new T.Mesh(new T.PlaneGeometry((width || 0.22) * 6, len * 1.08), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0x9fb4ff, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
+      var halo = new T.Mesh(new T.PlaneGeometry((width || 0.22) * 6, len * 1.08), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0xffe2bf, transparent: true, opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false }));
       halo.rotation.x = Math.PI / 2; halo.position.set(x, H - 0.05, z); scene.add(halo);
-      var refl = new T.Mesh(new T.PlaneGeometry((width || 0.22) * 4, len * 0.9), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0x6f8fd0, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false }));
+      var refl = new T.Mesh(new T.PlaneGeometry((width || 0.22) * 5, len * 0.95), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0xffd9b0, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false }));
       refl.rotation.x = -Math.PI / 2; refl.position.set(x, 0.006, z); scene.add(refl);
     }
 
@@ -564,55 +591,54 @@
     var hall = (function buildHall() {
       var scene = new T.Scene();
       scene.background = new T.Color(BG);
-      scene.fog = new T.Fog(BG, 11, 42);
+      scene.fog = new T.Fog(BG, 14, 46);
       var WZ = -6, SPX = 3.3, n = DOORS.length, HH = 5.4;
-      // piso y techo del hall: solo hasta la pared (detrás de cada puerta está su pasillo)
-      var floor = new T.Mesh(new T.PlaneGeometry(30, 16), floorMaterial(8, 4.3));
+      // piso de concreto pulido (solo hasta la pared: detrás de cada puerta está su pasillo)
+      var floor = new T.Mesh(WP(30, 16, 0, 0, 3), MAT.floor);
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, WZ + 8); scene.add(floor);
-      // pared con huecos reales para cada puerta
-      var wmat = wallMaterial(30, 'rgba(255,106,43,.08)');
+      // pared de listones de nogal con huecos reales para cada puerta
       var DW = 2.2, DH = 3.44, xs = DOORS.map(function (d, i) { return (i - (n - 1) / 2) * SPX; });
       function wallPiece(x0, x1, y0, y1) {
         if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
-        var m = new T.Mesh(new T.PlaneGeometry(x1 - x0, y1 - y0), wmat);
-        m.position.set((x0 + x1) / 2, (y0 + y1) / 2, WZ - 0.1); scene.add(m);
+        var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        var m = new T.Mesh(WP(x1 - x0, y1 - y0, cx, cy, 2), MAT.walnut);
+        m.position.set(cx, cy, WZ - 0.1); scene.add(m);
       }
       wallPiece(-15, 15, DH, 8);
       var cx = -15;
       xs.forEach(function (x) { wallPiece(cx, x - DW / 2, 0, DH); cx = x + DW / 2; });
       wallPiece(cx, 15, 0, DH);
-      var ceil = new T.Mesh(new T.PlaneGeometry(30, 16), ceilingMaterial(10, 5.6));
+      cx = -15;
+      xs.forEach(function (x) { var a = x - DW / 2 - 0.14; aoStrip(scene, a - cx, (cx + a) / 2, WZ - 0.1, 0, 1); cx = x + DW / 2 + 0.14; });
+      aoStrip(scene, 15 - cx, (cx + 15) / 2, WZ - 0.1, 0, 1);
+      var ceil = new T.Mesh(WP(30, 16, 0, 0, 2.4), MAT.ceil);
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HH, WZ + 8); scene.add(ceil);
       for (var k = -3; k <= 3; k++) {
-        var st = new T.Mesh(new T.BoxGeometry(0.08, 0.03, 14), led(0xdfe8ff)); st.position.set(k * 2.2, HH - 0.03, -1); scene.add(st);
-        var rf = new T.Mesh(new T.PlaneGeometry(0.5, 12), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0x6f8fd0, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false }));
+        var st = new T.Mesh(new T.BoxGeometry(0.06, 0.03, 14), led(0xfff1dc)); st.position.set(k * 2.2, HH - 0.03, -1); scene.add(st);
+        var rf = new T.Mesh(new T.PlaneGeometry(0.6, 12), new T.MeshBasicMaterial({ map: stripGlowTex, color: 0xffdcb4, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false }));
         rf.rotation.x = -Math.PI / 2; rf.position.set(k * 2.2, 0.006, -1); scene.add(rf);
       }
-      // zócalo LED en la pared
-      var base = new T.Mesh(new T.BoxGeometry(30, 0.03, 0.03), led(0x4a6fa5)); base.position.set(0, 0.08, WZ - 0.05); scene.add(base);
-      // slogan sobre las puertas
+      // slogan sobre las puertas (letras sutiles)
       var slog = ctex(2048, 160, function (g, w, h) {
-        g.textAlign = 'center'; g.fillStyle = 'rgba(243,241,236,.9)';
-        fitText(g, 'NO INVENTAMOS PRODUCTOS. LOS HACEMOS DESEABLES.', w - 80, 84, '900');
+        g.textAlign = 'center'; g.fillStyle = 'rgba(243,236,226,.95)';
+        fitText(g, 'NO INVENTAMOS PRODUCTOS. LOS HACEMOS DESEABLES.', w - 80, 84, '800');
         g.fillText('NO INVENTAMOS PRODUCTOS. LOS HACEMOS DESEABLES.', w / 2, 112);
       });
-      var slogM = new T.Mesh(new T.PlaneGeometry(12, 0.94), new T.MeshBasicMaterial({ map: slog, transparent: true, toneMapped: false, opacity: 0.16 }));
+      var slogM = new T.Mesh(new T.PlaneGeometry(12, 0.94), new T.MeshBasicMaterial({ map: slog, transparent: true, toneMapped: false, opacity: 0.22 }));
       slogM.position.set(0, 4.95, WZ - 0.05); scene.add(slogM);
-      scene.add(new T.HemisphereLight(0x9fb4ff, 0x080a12, 0.35));
-      scene.add(new T.AmbientLight(0xffffff, 0.1));
+      scene.add(new T.HemisphereLight(0xfff0de, 0x2a2420, 0.45));
+      scene.add(new T.AmbientLight(0xfff4e8, 0.12));
       scene.environment = null;
       var doors = [], clickable = [];
       DOORS.forEach(function (d, i) {
         var x = (i - (n - 1) / 2) * SPX;
-        var edgeCol = d.active ? 0xff6a2b : 0x39414f;
-        [[-1.2], [1.2]].forEach(function (f) {
-          var post = new T.Mesh(new T.BoxGeometry(0.18, 3.7, 0.34), M.satin); post.position.set(x + f[0], 1.85, WZ); scene.add(post);
-          var edge = new T.Mesh(new T.BoxGeometry(0.025, 3.45, 0.02), led(edgeCol)); edge.position.set(x + f[0] * 0.935, 1.73, WZ + 0.18); scene.add(edge);
+        // marco de metal bronce oscuro, fino
+        [[-1], [1]].forEach(function (f) {
+          var post = new T.Mesh(new T.BoxGeometry(0.09, 3.53, 0.26), MAT.bronze); post.position.set(x + f[0] * 1.145, 1.765, WZ); scene.add(post);
         });
-        var beam = new T.Mesh(new T.BoxGeometry(2.58, 0.2, 0.34), M.satin); beam.position.set(x, 3.6, WZ); scene.add(beam);
-        var beamEdge = new T.Mesh(new T.BoxGeometry(2.22, 0.025, 0.02), led(edgeCol)); beamEdge.position.set(x, 3.47, WZ + 0.18); scene.add(beamEdge);
+        var beam = new T.Mesh(new T.BoxGeometry(2.38, 0.09, 0.26), MAT.bronze); beam.position.set(x, 3.485, WZ); scene.add(beam);
         var lightTex = ctex(256, 400, function (g, w, h) {
-          var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, d.active ? '#ffb48a' : '#333');
+          var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff3e2'); gr.addColorStop(1, '#6b5a48');
           g.fillStyle = gr; g.fillRect(0, 0, w, h);
         });
         if (!d.active) { // las puertas "próximamente" no tienen pasillo detrás
@@ -620,60 +646,58 @@
           glowP.position.set(x, 1.72, WZ - 0.3); scene.add(glowP);
         }
         var cat = d.active ? byCat(d.id) : [];
-        var feat = cat.filter(function (p) { return p.featured; })[0] || cat[0];
-        var face = ctex(640, 1000, function (g, w, h) {
-          if (d.active) {
-            var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#163a6b'); gr.addColorStop(1, '#0B1B33');
-            g.fillStyle = gr; g.fillRect(0, 0, w, h);
-            var rg = g.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, w * 0.7);
-            rg.addColorStop(0, hexA(feat ? feat.color : '#4A6FA5', 0.55)); rg.addColorStop(1, 'rgba(0,0,0,0)');
-            g.fillStyle = rg; g.fillRect(0, 0, w, h);
-            g.strokeStyle = 'rgba(243,241,236,.18)'; g.lineWidth = 3; g.strokeRect(26, 26, w - 52, h - 52);
-            drawLogo(g, 'logotipo', w / 2 - 110, 70, 220);
-            var pim = feat && PIMG[feat.id];
-            if (pim) { g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.shadowOffsetY = 24; var iw = w * 0.86, ih = iw * pim.height / pim.width; g.drawImage(pim, (w - iw) / 2, h * 0.4 - ih / 2, iw, ih); g.restore(); }
-            g.fillStyle = '#F3F1EC'; g.textAlign = 'center';
-            var fs = fitText(g, d.name.toUpperCase(), w - 90, 80, '900');
-            g.fillText(d.name.toUpperCase(), w / 2, h * 0.7);
-            g.font = '600 30px Montserrat, sans-serif'; g.fillStyle = 'rgba(243,241,236,.7)';
-            g.fillText(cat.length + ' modelos', w / 2, h * 0.7 + fs * 0.7);
-            g.fillStyle = '#FF6A2B'; rrect(g, w / 2 - 140, h * 0.83, 280, 80, 40); g.fill();
-            g.fillStyle = '#fff'; g.font = '800 32px Montserrat, sans-serif'; g.fillText('ENTRAR  →', w / 2, h * 0.83 + 52);
-          } else {
-            var g2 = g.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, '#1a1e27'); g2.addColorStop(1, '#0e1117');
-            g.fillStyle = g2; g.fillRect(0, 0, w, h);
-            g.save(); g.translate(w / 2, h * 0.52); g.rotate(-0.32);
-            g.fillStyle = '#FFB400'; g.fillRect(-w, -54, w * 2, 108);
-            g.fillStyle = '#12151c'; for (var s = -w; s < w; s += 72) { g.beginPath(); g.moveTo(s, -54); g.lineTo(s + 36, -54); g.lineTo(s - 12, 54); g.lineTo(s - 48, 54); g.fill(); }
-            g.restore();
-            g.fillStyle = '#F3F1EC'; g.textAlign = 'center'; fitText(g, d.name.toUpperCase(), w - 90, 78, '900');
-            g.fillText(d.name.toUpperCase(), w / 2, h * 0.26);
-            g.font = '800 36px Montserrat, sans-serif'; g.fillStyle = '#FFB400';
-            g.fillText('PRÓXIMAMENTE', w / 2, h * 0.8);
-            drawLogo(g, 'isotipo', w / 2 - 50, h * 0.86, 100);
-          }
-        });
-        var sideMat = d.active ? M.navyGloss : M.dark;
-        var faceMat = new T.MeshStandardMaterial({ map: face, roughness: 0.35, metalness: 0.1, envMap: envMap, envMapIntensity: 0.35, emissive: 0xffffff, emissiveMap: face, emissiveIntensity: 0.55 });
+        // HOJA DE PUERTA: roble macizo, con mirilla de vidrio (se ve el pasillo real detrás)
         var pivot = new T.Group(); pivot.position.set(x - 1.1, 0, WZ + 0.06); scene.add(pivot);
-        var panel = new T.Mesh(new T.BoxGeometry(2.2, 3.44, 0.08), [sideMat, sideMat, sideMat, sideMat, faceMat, sideMat]);
-        panel.position.set(1.1, 1.72, 0); pivot.add(panel);
-        var handle = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.7, 12), M.chrome); handle.position.set(1.95, 1.7, 0.1); pivot.add(handle);
-        var sign = ctex(1024, 220, function (g, w, h) {
-          g.fillStyle = d.active ? '#0B1B33' : '#12151c'; rrect(g, 0, 0, w, h, 24); g.fill();
-          g.strokeStyle = d.active ? 'rgba(255,106,43,.9)' : 'rgba(243,241,236,.15)'; g.lineWidth = 6; rrect(g, 8, 8, w - 16, h - 16, 18); g.stroke();
-          g.textAlign = 'center'; g.fillStyle = d.active ? '#7FA3D6' : '#5b6479'; g.font = '700 34px Montserrat, sans-serif';
-          g.fillText(d.active ? ('P A S I L L O   0 ' + (i + 1)) : 'P R O N T O', w / 2, 72);
-          g.fillStyle = d.active ? '#F3F1EC' : '#8a93a5'; fitText(g, d.name.toUpperCase(), w - 80, 84, '900');
-          g.fillText(d.name.toUpperCase(), w / 2, 166);
+        var parts = [];
+        function slab(w, h, px, py) {
+          var m = new T.Mesh(new T.BoxGeometry(w, h, 0.07), MAT.oak); m.position.set(px, py, 0); pivot.add(m); parts.push(m); return m;
+        }
+        // mirilla vertical: x 0.35..0.65, y 1.05..2.95 (coords de la hoja, 0..2.2 / 0..3.44)
+        var gx0 = 0.32, gx1 = 0.62, gy0 = 1.0, gy1 = 2.95;
+        slab(2.2, gy0, 1.1, gy0 / 2);
+        slab(2.2, 3.44 - gy1, 1.1, (3.44 + gy1) / 2);
+        slab(gx0, gy1 - gy0, gx0 / 2, (gy0 + gy1) / 2);
+        slab(2.2 - gx1, gy1 - gy0, (2.2 + gx1) / 2, (gy0 + gy1) / 2);
+        var gl = new T.Mesh(new T.PlaneGeometry(gx1 - gx0, gy1 - gy0), MAT.glass); gl.position.set((gx0 + gx1) / 2, (gy0 + gy1) / 2, 0.01); pivot.add(gl); parts.push(gl);
+        // junquillo metálico alrededor del vidrio
+        [[gx1 - gx0 + 0.04, 0.02, (gx0 + gx1) / 2, gy0], [gx1 - gx0 + 0.04, 0.02, (gx0 + gx1) / 2, gy1], [0.02, gy1 - gy0, gx0, (gy0 + gy1) / 2], [0.02, gy1 - gy0, gx1, (gy0 + gy1) / 2]].forEach(function (b) {
+          var m = new T.Mesh(new T.BoxGeometry(b[0], b[1], 0.085), MAT.bronze); m.position.set(b[2], b[3], 0); pivot.add(m);
         });
-        var signM = new T.Mesh(new T.PlaneGeometry(2.6, 0.56), new T.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false }));
-        signM.position.set(x, 4.15, WZ + 0.02); scene.add(signM);
-        var mat = new T.Mesh(new T.PlaneGeometry(2.8, 1.8), new T.MeshBasicMaterial({ map: glowTex, color: new T.Color(d.active ? 0xff6a2b : 0x39414f), transparent: true, opacity: 0.4, blending: T.AdditiveBlending, depthWrite: false }));
-        mat.rotation.x = -Math.PI / 2; mat.position.set(x, 0.01, WZ + 0.9); scene.add(mat);
-        if (d.active) { var L = new T.PointLight(0xffe2cc, 1.2, 7, 2); L.position.set(x, 4.2, WZ + 1.8); scene.add(L); }
-        panel.userData = { door: i };
-        clickable.push(panel);
+        // tirador vertical de acero cepillado
+        var bar = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 1.3, 16), MAT.steel); bar.position.set(1.95, 1.45, 0.11); pivot.add(bar);
+        [0.85, 2.05].forEach(function (y) { var st2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.08, 10), MAT.steel); st2.rotation.x = Math.PI / 2; st2.position.set(1.95, y, 0.07); pivot.add(st2); });
+        // placa de metal grabada con el nombre del pasillo
+        var plq = ctex(720, 300, function (g, w, h) {
+          var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9d6d0'); gr.addColorStop(0.5, '#b9b6b0'); gr.addColorStop(1, '#cfccc6');
+          g.fillStyle = gr; g.fillRect(0, 0, w, h);
+          for (var yy = 0; yy < h; yy += 2) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.06) + ')'; g.fillRect(0, yy, w, 1); }
+          g.textAlign = 'center';
+          g.fillStyle = '#3a3733'; g.font = '700 30px Montserrat, sans-serif';
+          g.fillText((d.active ? 'PASILLO 0' + (i + 1) : 'PRÓXIMAMENTE').split('').join(' '), w / 2, 70);
+          g.fillStyle = '#1d1b19'; fitText(g, d.name.toUpperCase(), w - 80, 104, '900');
+          g.fillText(d.name.toUpperCase(), w / 2, 180);
+          g.font = '600 28px Montserrat, sans-serif'; g.fillStyle = '#4a4641';
+          g.fillText(d.active ? (cat.length + ' modelos  ·  entrar') : 'muy pronto', w / 2, 248);
+        });
+        var plM = new T.MeshStandardMaterial({ map: plq, metalness: 0.75, roughness: 0.32, envMap: envMap, envMapIntensity: 1 });
+        var plate = new T.Mesh(new T.BoxGeometry(0.84, 0.35, 0.012), [MAT.steel, MAT.steel, MAT.steel, MAT.steel, plM, MAT.steel]);
+        plate.position.set(1.28, 1.62, 0.042); pivot.add(plate); parts.push(plate);
+        // cartel superior: letras retroiluminadas sobre la pared
+        var sign = ctex(1024, 220, function (g, w, h) {
+          g.textAlign = 'center'; g.fillStyle = 'rgba(232,222,206,.7)'; g.font = '700 32px Montserrat, sans-serif';
+          g.fillText(d.active ? ('P A S I L L O   0 ' + (i + 1)) : 'P R Ó X I M A M E N T E', w / 2, 66);
+          g.shadowColor = 'rgba(255,214,160,.8)'; g.shadowBlur = 28;
+          g.fillStyle = d.active ? '#fbf5ec' : '#a59d92'; fitText(g, d.name.toUpperCase(), w - 80, 92, '900');
+          g.fillText(d.name.toUpperCase(), w / 2, 170);
+        });
+        var signM = new T.Mesh(new T.PlaneGeometry(2.6, 0.56), new T.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false }));
+        signM.position.set(x, 4.05, WZ - 0.05); scene.add(signM);
+        // charco de luz cálido frente a la puerta + sombra de contacto del marco
+        var pool = new T.Mesh(new T.PlaneGeometry(3.2, 2.4), new T.MeshBasicMaterial({ map: glowTex, color: 0xffd2a0, transparent: true, opacity: d.active ? 0.16 : 0.07, blending: T.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.008, WZ + 1.0); scene.add(pool);
+        shadowBlob(scene, 2.9, 0.5, x, 0.004, WZ + 0.1, 0.55);
+        var L = new T.PointLight(0xffd8ac, d.active ? 1.3 : 0.6, 7, 2); L.position.set(x, 4.3, WZ + 1.6); scene.add(L);
+        parts.forEach(function (m) { m.userData = { door: i }; clickable.push(m); });
         doors.push({ d: d, x: x, pivot: pivot, open: 0, target: 0, shake: 0 });
       });
       // Todo el hall en un grupo, y una COPIA idéntica que se usa para el loop sin cortes:
@@ -743,33 +767,26 @@
       var LEN = zFront - zEnd, zMid = (zFront + zEnd) / 2;
       var clickable = [], floaters = [], shelfIdx = 0;
 
-      var floor = new T.Mesh(new T.PlaneGeometry(HALF * 2, LEN), floorMaterial(1.4, LEN / 4));
+      var floor = new T.Mesh(WP(HALF * 2, LEN, 0, 0, 3), MAT.floor);
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, zMid); scene.add(floor);
-      // alfombra central con el isotipo
-      var runTex = ctex(256, 512, function (g, w, h) {
-        g.fillStyle = '#0b1b33'; g.fillRect(0, 0, w, h);
-        g.strokeStyle = 'rgba(255,106,43,.9)'; g.lineWidth = 6; g.beginPath(); g.moveTo(10, 0); g.lineTo(10, h); g.moveTo(w - 10, 0); g.lineTo(w - 10, h); g.stroke();
-        g.globalAlpha = 0.12; drawLogo(g, 'isotipo', w / 2 - 60, h / 2 - 30, 120); g.globalAlpha = 1;
-      });
-      runTex.wrapT = T.RepeatWrapping; runTex.repeat.set(1, LEN / 2.2);
-      var runner = new T.Mesh(new T.PlaneGeometry(1.5, LEN), new T.MeshStandardMaterial({ map: runTex, roughness: 0.9 }));
-      runner.rotation.x = -Math.PI / 2; runner.position.set(0, 0.004, zMid); scene.add(runner);
-      var ceil = new T.Mesh(new T.PlaneGeometry(HALF * 2, LEN), ceilingMaterial(2, LEN / 2.8));
+      var ceil = new T.Mesh(WP(HALF * 2, LEN, 0, 0, 2.4), MAT.ceil);
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zMid); scene.add(ceil);
-      var wm = wallMaterial(LEN);
+      var wm = MAT.cement;
       [-1, 1].forEach(function (s) {
-        var w = new T.Mesh(new T.PlaneGeometry(LEN, H), wm);
+        var w = new T.Mesh(WP(LEN, H, 0, H / 2, 2.5), wm);
         w.rotation.y = -s * Math.PI / 2; w.position.set(s * HALF, H / 2, zMid); scene.add(w);
-        var base = new T.Mesh(new T.BoxGeometry(0.03, 0.03, LEN), led(0x4a6fa5)); base.position.set(s * (HALF - 0.03), 0.07, zMid); scene.add(base);
-        var top = new T.Mesh(new T.BoxGeometry(0.03, 0.03, LEN), led(0xff6a2b)); top.position.set(s * (HALF - 0.03), H - 0.35, zMid); scene.add(top);
-        var cove = new T.Mesh(new T.PlaneGeometry(LEN, 0.8), new T.MeshBasicMaterial({ map: glowTex, color: 0xff6a2b, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false }));
-        cove.rotation.y = -s * Math.PI / 2; cove.position.set(s * (HALF - 0.02), H - 0.35, zMid); scene.add(cove);
+        aoStrip(scene, LEN, s * HALF, zMid, -s, 0);
+        // cornisa con luz indirecta cálida
+        var shelfC = new T.Mesh(new T.BoxGeometry(0.12, 0.06, LEN), MAT.charcoal); shelfC.position.set(s * (HALF - 0.06), H - 0.32, zMid); scene.add(shelfC);
+        var top = new T.Mesh(new T.BoxGeometry(0.02, 0.012, LEN), led(0xffe2bc)); top.position.set(s * (HALF - 0.11), H - 0.285, zMid); scene.add(top);
+        var cove = new T.Mesh(new T.PlaneGeometry(LEN, 1.0), new T.MeshBasicMaterial({ map: aoTex, color: 0xffd6a6, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
+        cove.rotation.y = -s * Math.PI / 2; cove.rotation.z = Math.PI; cove.position.set(s * (HALF - 0.01), H - 0.8, zMid); scene.add(cove);
       });
       for (var cz = zFront - 2; cz > zEnd + 1; cz -= SP) ceilingLight(scene, 0, cz, 3.4, 0.24);
       // pared de entrada (vista desde adentro) con el hueco de la puerta
-      var fw = wallMaterial(6);
+      var fw = MAT.walnut;
       [[-HALF, -1.1, 0, 3.44], [1.1, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
-        var m = new T.Mesh(new T.PlaneGeometry(r[1] - r[0], r[3] - r[2]), fw);
+        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), fw);
         m.rotation.y = Math.PI; m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zFront); scene.add(m);
       });
 
@@ -780,33 +797,28 @@
         totem.position.set(s * 2.1, 0, z - 0.2);
         totem.rotation.y = -s * 1.05;
         scene.add(totem);
-        var plinth = new T.Mesh(new T.BoxGeometry(1.3, 0.14, 0.5), M.satin); plinth.position.y = 0.07; totem.add(plinth);
-        var plLed = new T.Mesh(new T.BoxGeometry(1.3, 0.02, 0.02), led(new T.Color(p.color))); plLed.position.set(0, 0.14, 0.26); totem.add(plLed);
-        var body = new T.Mesh(new T.BoxGeometry(1.18, 2.9, 0.16), M.navyGloss); body.position.y = 1.6; totem.add(body);
+        var plinth = new T.Mesh(new T.BoxGeometry(1.3, 0.1, 0.5), MAT.bronze); plinth.position.y = 0.05; totem.add(plinth); shadowBlob(totem, 1.9, 0.9, 0, 0.004, 0, 0.75);
+        var body = new T.Mesh(new T.BoxGeometry(1.18, 2.9, 0.16), MAT.walnut); body.position.y = 1.6; totem.add(body);
         var poster = posterTexture(p, i + 1);
         var face = new T.Mesh(new T.PlaneGeometry(1.1, 1.65), new T.MeshBasicMaterial({ map: poster, toneMapped: false }));
         face.position.set(0, 1.62, 0.081); face.userData = { pid: p.id }; totem.add(face); clickable.push(face);
         [-1, 1].forEach(function (k) {
-          var e = new T.Mesh(new T.BoxGeometry(0.02, 2.9, 0.02), led(0xff6a2b)); e.position.set(k * 0.6, 1.6, 0.07); totem.add(e);
+          var e = new T.Mesh(new T.BoxGeometry(0.02, 1.71, 0.02), MAT.steel); e.position.set(k * 0.56, 1.62, 0.085); totem.add(e);
         });
-        var cap = new T.Mesh(new T.BoxGeometry(1.22, 0.06, 0.2), M.chrome); cap.position.y = 3.08; totem.add(cap);
-        var hl = new T.Mesh(new T.PlaneGeometry(2.2, 2.2), new T.MeshBasicMaterial({ map: glowTex, color: new T.Color(p.color), transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
-        hl.rotation.x = -Math.PI / 2; hl.position.set(0, 0.01, 0.7); totem.add(hl);
+        var cap = new T.Mesh(new T.BoxGeometry(1.2, 0.03, 0.18), MAT.bronze); cap.position.y = 3.08; totem.add(cap);
 
         // pedestal redondo con el lente flotando
         var px = s * 1.35;
         var ped = new T.Mesh(new T.CylinderGeometry(0.34, 0.38, 0.95, 40), M.cream);
         ped.position.set(px, 0.475, z + 0.6); ped.userData = { pid: p.id }; scene.add(ped); clickable.push(ped);
-        var ring = new T.Mesh(new T.TorusGeometry(0.345, 0.012, 8, 48), led(new T.Color(p.color)));
-        ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.955, z + 0.6); scene.add(ring);
-        var glow = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), new T.MeshBasicMaterial({ map: glowTex, color: new T.Color(p.color), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
-        glow.rotation.x = -Math.PI / 2; glow.position.set(px, 0.962, z + 0.6); scene.add(glow);
-        var beam = new T.Mesh(new T.CylinderGeometry(0.3, 0.34, 1.1, 32, 1, true), new T.MeshBasicMaterial({ color: new T.Color(p.color), transparent: true, opacity: 0.07, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-        beam.position.set(px, 1.5, z + 0.6); scene.add(beam);
+        shadowBlob(scene, 1.3, 1.3, px, 0.004, z + 0.6, 0.85);
+        shadowBlob(scene, 0.55, 0.55, px, 0.953, z + 0.6, 0.35);
+        var ring = new T.Mesh(new T.TorusGeometry(0.343, 0.006, 6, 48), MAT.bronze);
+        ring.rotation.x = Math.PI / 2; ring.position.set(px, 0.951, z + 0.6); scene.add(ring);
         var tag = ctex(512, 200, function (g) {
-          g.fillStyle = '#0B1B33'; rrect(g, 0, 0, 512, 200, 30); g.fill();
-          g.fillStyle = '#7FA3D6'; g.font = '700 26px Montserrat, sans-serif'; g.fillText(pad(i + 1) + ' · ' + p.code, 30, 50);
-          g.fillStyle = '#F3F1EC'; fitText(g, p.name.toUpperCase(), 452, 50, '900'); g.fillText(p.name.toUpperCase(), 30, 110);
+          g.fillStyle = '#f4f1ea'; rrect(g, 0, 0, 512, 200, 14); g.fill();
+          g.fillStyle = '#8a837a'; g.font = '700 26px Montserrat, sans-serif'; g.fillText(pad(i + 1) + ' · ' + p.code, 30, 50);
+          g.fillStyle = '#1d1b19'; fitText(g, p.name.toUpperCase(), 452, 50, '900'); g.fillText(p.name.toUpperCase(), 30, 110);
           g.fillStyle = '#FF6A2B'; g.font = '800 46px Montserrat, sans-serif'; g.fillText(fmt(p.price), 30, 170);
         });
         var tagM = new T.Mesh(new T.PlaneGeometry(0.5, 0.195), new T.MeshBasicMaterial({ map: tag, transparent: true, toneMapped: false }));
@@ -818,32 +830,30 @@
         prod.userData.baseY = 1.5; prod.userData.baseRot = -s * 0.45; prod.userData.phase = i * 0.9;
         scene.add(prod); clickable.push(prod); floaters.push(prod);
 
-        var light = new T.PointLight(0xffffff, 1.3, 7, 2);
+        var light = new T.PointLight(0xffe4c4, 1.35, 7, 2);
         light.position.set(s * 1.1, 3.0, z + 1.2); scene.add(light);
 
         // estantería retroiluminada enfrente
         var o = -s;
-        var back = ctex(512, 256, function (g, w, h) {
-          var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1b3560'); gr.addColorStop(1, '#0a1428');
-          g.fillStyle = gr; g.fillRect(0, 0, w, h);
-          var rg = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.6); rg.addColorStop(0, 'rgba(159,180,255,.25)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-          g.fillStyle = rg; g.fillRect(0, 0, w, h);
-        });
-        var bp = new T.Mesh(new T.PlaneGeometry(4.7, 2.0), new T.MeshBasicMaterial({ map: back, toneMapped: false }));
+        var bp = new T.Mesh(WP(4.7, 2.0, z, 1.55, 2), MAT.walnut);
         bp.rotation.y = -o * Math.PI / 2; bp.position.set(o * (HALF - 0.04), 1.55, z); scene.add(bp);
         var frame = new T.Mesh(new T.BoxGeometry(0.06, 2.12, 4.82), M.satin); frame.position.set(o * (HALF - 0.02), 1.55, z); scene.add(frame);
         var shelfHead = ctex(1024, 96, function (g, w, h) {
-          g.fillStyle = '#0B1B33'; g.fillRect(0, 0, w, h);
-          g.fillStyle = '#F3F1EC'; g.font = '800 44px Montserrat, sans-serif'; g.textAlign = 'center';
+          g.fillStyle = '#1c1b1a'; g.fillRect(0, 0, w, h);
+          g.fillStyle = '#ece4d8'; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center';
           g.fillText(catName(catId).toUpperCase() + '  ·  ' + list.length + ' MODELOS', w / 2, 64);
         });
         var sh = new T.Mesh(new T.PlaneGeometry(4.7, 0.44), new T.MeshBasicMaterial({ map: shelfHead, toneMapped: false }));
         sh.rotation.y = -o * Math.PI / 2; sh.position.set(o * (HALF - 0.05), 2.8, z); scene.add(sh);
         [0.85, 1.45, 2.05].forEach(function (y) {
-          var board = new T.Mesh(new T.BoxGeometry(0.42, 0.035, 4.6), M.cream);
+          var board = new T.Mesh(new T.BoxGeometry(0.42, 0.04, 4.6), MAT.oak);
           board.position.set(o * (HALF - 0.23), y, z); scene.add(board);
-          var edge = new T.Mesh(new T.BoxGeometry(0.01, 0.012, 4.6), led(0xff6a2b));
-          edge.position.set(o * (HALF - 0.44), y + 0.012, z); scene.add(edge);
+          var edge = new T.Mesh(new T.BoxGeometry(0.012, 0.006, 4.5), led(0xffe2bc));
+          edge.position.set(o * (HALF - 0.4), y - 0.024, z); scene.add(edge);
+          var spill = new T.Mesh(new T.PlaneGeometry(4.6, 0.6), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
+          spill.rotation.y = -o * Math.PI / 2; spill.rotation.z = Math.PI; spill.position.set(o * (HALF - 0.05), y - 0.3, z); scene.add(spill);
+          var bsh = new T.Mesh(new T.PlaneGeometry(4.6, 0.42), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.35, depthWrite: false }));
+          bsh.rotation.x = -Math.PI / 2; bsh.rotation.z = Math.PI / 2; bsh.position.set(o * (HALF - 0.23), y + 0.021, z); scene.add(bsh);
           for (var c = 0; c < 5; c++) {
             var pp = list[shelfIdx++ % list.length];
             var m = productPlane(pp, 0.62);
@@ -856,11 +866,10 @@
 
       var ci = CATS.map(function (c) { return c.id; }).indexOf(catId) + 1;
       var sign = ctex(1400, 280, function (g, w, h) {
-        g.fillStyle = '#0B1B33'; rrect(g, 0, 0, w, h, 30); g.fill();
-        g.strokeStyle = '#FF6A2B'; g.lineWidth = 6; rrect(g, 10, 10, w - 20, h - 20, 22); g.stroke();
-        g.fillStyle = '#7FA3D6'; g.font = '700 40px Montserrat, sans-serif'; g.textAlign = 'center';
+        g.fillStyle = '#1c1b1a'; rrect(g, 0, 0, w, h, 10); g.fill();
+        g.fillStyle = '#a89f92'; g.font = '700 40px Montserrat, sans-serif'; g.textAlign = 'center';
         g.fillText(('PASILLO 0' + ci + '  ·  LENTES').split('').join(' '), w / 2, 92);
-        g.fillStyle = '#F3F1EC'; fitText(g, catName(catId).toUpperCase(), w - 100, 120, '900');
+        g.fillStyle = '#f3ede4'; fitText(g, catName(catId).toUpperCase(), w - 100, 120, '900');
         g.fillText(catName(catId).toUpperCase(), w / 2, 214);
       });
       var signM = new T.Mesh(new T.PlaneGeometry(4.4, 0.88), new T.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false }));
@@ -870,13 +879,13 @@
       var endTex = ctex(1400, 280, function (g, w, h) {
         g.textAlign = 'center';
         if (BRAND.logotipo) { var lw = 360, lh = lw * BRAND.logotipo.height / BRAND.logotipo.width; g.drawImage(BRAND.logotipo, (w - lw) / 2, 30, lw, lh); }
-        g.font = '800 40px Montserrat, sans-serif'; g.fillStyle = '#FF6A2B';
+        g.font = '800 40px Montserrat, sans-serif'; g.fillStyle = 'rgba(236,228,216,.75)';
         g.fillText('NO INVENTAMOS PRODUCTOS. LOS HACEMOS DESEABLES.', w / 2, 220);
       });
       // pared del fondo con hueco real para la puerta de salida
       var EW0 = 1.9 / 2 + 0.16, EH0 = 2.75 + 0.16;
       [[-HALF, -EW0, 0, H], [EW0, HALF, 0, H], [-EW0, EW0, EH0, H]].forEach(function (r) {
-        var m = new T.Mesh(new T.PlaneGeometry(r[1] - r[0], r[3] - r[2]), wm);
+        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), MAT.walnut);
         m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zEnd); scene.add(m);
       });
       var endM = new T.Mesh(new T.PlaneGeometry(2.8, 0.2 * 2.8), new T.MeshBasicMaterial({ map: endTex, transparent: true, toneMapped: false }));
@@ -886,24 +895,26 @@
       [[-EW / 2 - 0.08, EH / 2 + 0.04, 0.16, EH + 0.08], [EW / 2 + 0.08, EH / 2 + 0.04, 0.16, EH + 0.08], [0, EH + 0.08, EW + 0.32, 0.16]].forEach(function (f) {
         var fr = new T.Mesh(new T.BoxGeometry(f[2], f[3], 0.22), M.satin); fr.position.set(f[0], f[1], ez); scene.add(fr);
       });
-      var exEdge = new T.Mesh(new T.BoxGeometry(EW + 0.04, 0.025, 0.02), led(0xff6a2b)); exEdge.position.set(0, EH + 0.005, ez + 0.12); scene.add(exEdge);
-      var exTex = ctex(560, 800, function (g, w, h) {
-        var gg = g.createLinearGradient(0, 0, 0, h); gg.addColorStop(0, '#FF7A3D'); gg.addColorStop(1, '#c23f12');
-        g.fillStyle = gg; g.fillRect(0, 0, w, h);
-        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 4; g.strokeRect(22, 22, w - 44, h - 44);
-        drawLogo(g, 'isotipo', w / 2 - 60, 90, 120);
-        g.fillStyle = '#fff'; g.textAlign = 'center';
-        g.font = '900 150px Montserrat, sans-serif'; g.fillText('↻', w / 2, 400);
-        fitText(g, 'VOLVER A', w - 80, 64, '900'); g.fillText('VOLVER A', w / 2, 520);
-        fitText(g, 'LAS PUERTAS', w - 80, 64, '900'); g.fillText('LAS PUERTAS', w / 2, 590);
-        g.font = '600 26px Montserrat, sans-serif'; g.fillStyle = 'rgba(255,255,255,.85)';
-        g.fillText('Elegí otro pasillo', w / 2, 660);
+      var exTex = ctex(720, 300, function (g, w, h) {
+        var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9d6d0'); gr.addColorStop(0.5, '#b9b6b0'); gr.addColorStop(1, '#cfccc6');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        for (var yy = 0; yy < h; yy += 2) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.06) + ')'; g.fillRect(0, yy, w, 1); }
+        g.textAlign = 'center'; g.fillStyle = '#3a3733'; g.font = '700 30px Montserrat, sans-serif';
+        g.fillText('S A L I D A', w / 2, 70);
+        g.fillStyle = '#1d1b19'; fitText(g, 'VOLVER A LAS PUERTAS', w - 70, 66, '900'); g.fillText('VOLVER A LAS PUERTAS', w / 2, 168);
+        g.font = '600 28px Montserrat, sans-serif'; g.fillStyle = '#4a4641'; g.fillText('elegí otro pasillo', w / 2, 240);
       });
       var exPivot = new T.Group(); exPivot.position.set(-EW / 2, 0, ez + 0.02); scene.add(exPivot);
-      var exMat = new T.MeshStandardMaterial({ map: exTex, emissive: 0xffffff, emissiveMap: exTex, emissiveIntensity: 0.6, roughness: 0.4 });
-      var exPanel = new T.Mesh(new T.BoxGeometry(EW, EH, 0.06), [M.dark, M.dark, M.dark, M.dark, exMat, M.dark]);
+      var exMat = new T.MeshStandardMaterial({ map: exTex, metalness: 0.75, roughness: 0.32, envMap: envMap, envMapIntensity: 1 });
+      var exPanel = new T.Mesh(new T.BoxGeometry(EW, EH, 0.06), MAT.oak);
       exPanel.position.set(EW / 2, EH / 2, 0); exPanel.userData = { exit: true }; exPivot.add(exPanel); clickable.push(exPanel);
-      var exGlow = new T.Mesh(new T.PlaneGeometry(3, 2), new T.MeshBasicMaterial({ map: glowTex, color: 0xff6a2b, transparent: true, opacity: 0.45, blending: T.AdditiveBlending, depthWrite: false }));
+      var exPlate = new T.Mesh(new T.BoxGeometry(0.84, 0.35, 0.012), [MAT.steel, MAT.steel, MAT.steel, MAT.steel, exMat, MAT.steel]);
+      exPlate.position.set(EW / 2 + 0.1, 1.6, 0.037); exPlate.userData = { exit: true }; exPivot.add(exPlate); clickable.push(exPlate);
+      var exBar = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 1.2, 16), MAT.steel); exBar.position.set(EW - 0.2, 1.4, 0.1); exPivot.add(exBar);
+      [0.85, 1.95].forEach(function (y) { var st2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.08, 10), MAT.steel); st2.rotation.x = Math.PI / 2; st2.position.set(EW - 0.2, y, 0.06); exPivot.add(st2); });
+      var exL = new T.PointLight(0xffd8ac, 1.1, 6, 2); exL.position.set(0, H - 0.3, zEnd + 1.6); scene.add(exL);
+      aoStrip(scene, HALF - EW0, -(HALF + EW0) / 2, zEnd, 0, 1); aoStrip(scene, HALF - EW0, (HALF + EW0) / 2, zEnd, 0, 1);
+      var exGlow = new T.Mesh(new T.PlaneGeometry(3, 2), new T.MeshBasicMaterial({ map: glowTex, color: 0xffd2a0, transparent: true, opacity: 0.14, blending: T.AdditiveBlending, depthWrite: false }));
       exGlow.rotation.x = -Math.PI / 2; exGlow.position.set(0, 0.012, zEnd + 1); scene.add(exGlow);
       var exit = { pivot: exPivot, open: 0, target: 0 };
 
