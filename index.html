@@ -171,13 +171,18 @@ html.zl-locked{overflow:hidden}
 .hud-bar i{position:absolute;left:0;right:0;top:0;height:100%;background:var(--accent);transform-origin:top;transform:scaleY(0)}
 .hud-hint{position:absolute;left:max(32px,calc((100% - 1240px)/2));bottom:36px;display:flex;gap:10px;align-items:center;padding:12px 20px;border-radius:999px;background:rgba(7,9,15,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;transition:opacity .4s}
 .hud-hint kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:11px}
-.hall-title{position:absolute;left:0;right:0;top:118px;text-align:center;pointer-events:none;transition:opacity .5s}
-.hall-title h2{font-size:clamp(34px,3.8vw,58px);font-weight:900;text-transform:uppercase;line-height:1;text-shadow:0 10px 50px rgba(0,0,0,.6)}
-.hall-title p{margin-top:12px;color:var(--muted);font-size:15px}
-.hall-doors{position:absolute;left:max(32px,calc((100% - 1240px)/2));bottom:36px;display:flex;gap:8px;pointer-events:auto}
-.hall-doors button{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:rgba(7,9,15,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;transition:background .2s,color .2s}
-.hall-doors button:hover{background:var(--cream);color:var(--ink)}
-.hall-doors button[disabled]{opacity:.4;cursor:default;background:rgba(7,9,15,.6);color:var(--text)}
+.hall-title{position:absolute;left:0;right:0;top:92px;text-align:center;pointer-events:none;transition:opacity .5s}
+.hall-title h2{display:inline-block;position:relative;font-size:clamp(38px,4.4vw,72px);font-weight:900;font-style:italic;text-transform:uppercase;line-height:1;letter-spacing:-.01em;text-shadow:0 10px 50px rgba(0,0,0,.6);padding-bottom:12px}
+.hall-title h2::after{content:"";position:absolute;right:-.1em;bottom:0;width:42%;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12'%3E%3Cpath d='M3 9C60 2 140 1 197 4' fill='none' stroke='%23ff6a2b' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/100% 100%}
+.store:not([data-stop="0"]) .hall-title{opacity:0}
+.hall-title p{margin-top:4px;color:var(--muted);font-size:15px}
+.hall-doors{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:6px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;white-space:nowrap}
+.hall-doors button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 13px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(14,12,11,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f3ece2;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:background .25s,color .25s,border-color .25s}
+.hall-doors button img{width:20px;height:20px}
+.hall-doors button em{font-style:normal;font-size:9px;letter-spacing:.14em;color:rgba(243,236,226,.5)}
+.hall-doors button:hover:not([disabled]){border-color:rgba(255,106,43,.7)}
+.hall-doors button.on{background:linear-gradient(180deg,#ff8a3d,#ff6a1f);border-color:#ff8a3d;color:#fff;box-shadow:0 10px 30px rgba(255,106,43,.35)}
+.hall-doors button[disabled]{opacity:.45;cursor:default}
 .store[data-mode="hall"] .aisle-only,.store[data-mode="aisle"] .hall-only{display:none}
 .aisle-end{position:absolute;left:50%;bottom:120px;transform:translate(-50%,20px);text-align:center;pointer-events:none;opacity:0;transition:opacity .5s,transform .5s var(--ease)}
 .aisle-end.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
@@ -199,20 +204,29 @@ html.zl-locked{overflow:hidden}
 .fb-grid img{height:90px;width:100%;object-fit:contain}
 
 /* mini carrito dentro del pasillo */
-.mini{position:absolute;right:64px;bottom:110px;width:250px;pointer-events:auto;border-radius:22px;background:rgba(7,9,15,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);padding:16px;opacity:0;transform:translateY(16px);transition:opacity .4s,transform .4s var(--ease)}
+.mini{position:absolute;right:40px;bottom:110px;width:330px;pointer-events:auto;border-radius:24px;background:linear-gradient(180deg,rgba(24,21,19,.94),rgba(12,11,10,.94));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);padding:18px 20px 20px;opacity:0;transform:translateY(16px);transition:opacity .4s,transform .4s var(--ease)}
 .mini.on{opacity:1;transform:none}
 .mini.bump{animation:bump .5s var(--ease)}
-.mini h4{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:800}
-.mini h4 span{color:var(--muted)}
-.mini ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.mini li{position:relative;width:52px;height:38px;border-radius:10px;background:rgba(243,241,236,.08);display:grid;place-items:center;padding:4px}
-.mini li img{max-height:28px;width:auto}
-.mini li b{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--accent);font-size:10px;display:grid;place-items:center;padding:0 4px}
-.mini li i{position:absolute;left:4px;bottom:3px;width:8px;height:8px;border-radius:50%;border:1px solid rgba(255,255,255,.6)}
-.mini .tot{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
-.mini .tot b{font-size:20px;color:var(--text)}
-.mini .deal{font-size:11px;color:var(--accent);font-weight:700;margin-top:6px;line-height:1.35}
-.mini .btn{width:100%;justify-content:center;height:46px;margin-top:12px;font-size:12px}
+.mini h4{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:900}
+.mini h4 span{color:rgba(243,236,226,.6);font-size:10px;letter-spacing:.14em}
+.mini ul{list-style:none;margin:14px 0 4px;display:grid;gap:10px}
+.mini li{display:grid;grid-template-columns:48px 1fr auto auto;grid-template-rows:auto auto;align-items:center;column-gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.08);position:relative}
+.mini li img{grid-row:1/3;width:48px;height:auto;max-height:30px;object-fit:contain}
+.mini li .nm{grid-column:2;grid-row:1/3;min-width:0}
+.mini li .nm b{display:block;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini li .nm small{display:block;font-size:10px;color:rgba(243,236,226,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini li .st{grid-column:3;grid-row:1/3;display:flex;align-items:center;border:1px solid rgba(255,255,255,.22);border-radius:999px;height:26px}
+.mini li .st button{width:24px;height:24px;font-size:14px;line-height:1;color:#f3ece2}
+.mini li .st output{min-width:14px;text-align:center;font-size:12px;font-weight:800}
+.mini li .pr{grid-column:4;grid-row:2;font-size:12px;font-weight:800;text-align:right}
+.mini li .x{grid-column:4;grid-row:1;justify-self:end;width:16px;height:16px;color:rgba(243,236,226,.7)}
+.mini li .x svg{width:12px;height:12px}
+.mini li.more{display:block;font-size:11px;color:rgba(243,236,226,.6);border:0;padding:0}
+.mini .tot{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:rgba(243,236,226,.75);margin-top:10px}
+.mini .tot b{font-size:22px;color:#fff;font-weight:900}
+.mini .deal{display:flex;gap:8px;align-items:center;font-size:11px;color:#ff8a3d;font-weight:700;margin-top:10px;line-height:1.35;padding:8px 10px;border-radius:10px;background:rgba(255,106,43,.08)}
+.mini .deal svg{width:16px;height:16px;flex:none}
+.mini .btn{width:100%;justify-content:center;height:48px;margin-top:14px;font-size:12px;border-radius:999px}
 
 /* ---------- Vista de producto (reemplaza carrusel) ---------- */
 .pv{position:fixed;inset:0;z-index:80;background:rgba(4,6,12,.55);backdrop-filter:blur(18px) brightness(.55) saturate(1.1);-webkit-backdrop-filter:blur(18px) brightness(.55) saturate(1.1);opacity:0;visibility:hidden;transition:opacity .45s var(--ease),visibility 0s .45s;display:flex;flex-direction:column}
@@ -404,7 +418,7 @@ html.zl-locked{overflow:hidden}
   .w-acts{align-items:flex-start}
   .fields,.paysel,.tbox{grid-template-columns:1fr}
   .sheet{padding:28px 20px}
-  .mini{right:16px;width:200px}
+  .mini{right:16px;width:280px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -414,6 +428,7 @@ html.zl-locked{overflow:hidden}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2.5 3.5h2.6l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6.1"/><circle cx="9.5" cy="20" r="1.4" fill="currentColor"/><circle cx="17.5" cy="20" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m6-6-6 6 6 6"/></symbol>
@@ -496,7 +511,7 @@ html.zl-locked{overflow:hidden}
         <div class="aisle-only hud-bar"><i id="hudBar"></i></div>
         <div class="aisle-only hud-hint" id="hudHint">Scrolleá para avanzar <kbd>↓</kbd> · Tocá un lente</div>
         <div class="aisle-only aisle-end" id="aisleEnd">
-          <h3>Fin del pasillo</h3><p>Cruzá la puerta naranja para elegir otro pasillo, o pasá a pagar.</p>
+          <h3>Fin del pasillo</h3><p>Cruzá la puerta del fondo para elegir otra colección, o pasá a pagar.</p>
           <div class="row"><button class="btn btn-ghost" id="endBack">Volver a las puertas</button><button class="btn btn-accent" id="endCheckout">Ir al checkout</button></div>
         </div>
         <div class="mini" id="mini" aria-label="Carrito"></div>
@@ -553,7 +568,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v1.1 · 03/11/2026</p>
   </div>
 </footer>
 

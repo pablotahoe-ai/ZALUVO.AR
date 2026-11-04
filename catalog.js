@@ -42,11 +42,11 @@
     ],
 
     // PROMOCIONES (sección debajo del hero, antes de la tienda). Sirven para cualquier accesorio.
-    // action: 'store' (abre las puertas) · 'door:<categoria>' (entra directo a ese pasillo) · 'checkout' · 'whatsapp'
+    // action: 'store' (abre las puertas) · 'door:<colección>' (entra directo a ese pasillo) · 'checkout' · 'whatsapp'
     promos: [
       { tag: 'Pack x4', title: '4 lentes por $55.000', text: 'Mezclá modelos y categorías. El carrito arma el pack solo.', image: 'assets/products/front/D25.webp', cta: 'Armar mi pack', action: 'store', hot: true },
-      { tag: 'Pack Dúo', title: '2 lentes por $40.000', text: 'Uno para vos, otro para regalar. O para compartir.', image: 'assets/products/front/U05.webp', cta: 'Ver Unisex & Dama', action: 'door:urbanos' },
-      { tag: 'Envíos', title: 'Gratis desde 8 lentes', text: 'A todo el país, sea donde sea. Retiro sin cargo en Mar del Plata.', image: 'assets/products/front/D27.webp', cta: 'Ver Deportivos', action: 'door:deportivos' },
+      { tag: 'Pack Dúo', title: '2 lentes por $40.000', text: 'Uno para vos, otro para regalar. O para compartir.', image: 'assets/products/front/U05.webp', cta: 'Ver PERLA', action: 'door:perla' },
+      { tag: 'Envíos', title: 'Gratis desde 8 lentes', text: 'A todo el país, sea donde sea. Retiro sin cargo en Mar del Plata.', image: 'assets/products/front/D27.webp', cta: 'Ver ATLÁNTICO', action: 'door:atlantico' },
       { tag: '1 lente', title: '$35.000 con estuche', text: 'Cada lente viene con su estuche de cartón ZALUVO.', image: 'assets/products/front/U24.webp', cta: 'Entrar a la tienda', action: 'store' }
     ],
 
@@ -66,7 +66,31 @@
       ]
     },
 
-    // Categorías: hoy solo lentes. Para sumar gorras/bolsos: agregar acá y en products.
+    // COLECCIONES (una puerta por colección en la tienda).
+    // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
+    // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
+    collections: [
+      { id: 'guemes', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
+        slogan: 'La ciudad tiene su estilo.',
+        desc: 'Inspirada en el movimiento, las calles y la personalidad de Mar del Plata, GÜEMES es la colección urbana de ZALUVO.' },
+      { id: 'perla', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
+        slogan: 'El verano te queda bien.',
+        desc: 'Inspirada en La Perla, uno de los rincones más emblemáticos de la costa marplatense, PERLA es la colección más fresca y veraniega de ZALUVO.' },
+      { id: 'alem', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
+        slogan: 'Todos los días, tu estilo.',
+        desc: 'Inspirada en Alem, una de las zonas más reconocidas de Mar del Plata, ALEM es la colección urbana femenina de ZALUVO.' },
+      { id: 'costera', tag: 'Unisex · Casual', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
+        slogan: 'El mar marca el ritmo.',
+        desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
+      { id: 'acantilado', tag: 'Deportivo · Unisex', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
+        slogan: 'Seguí tu ritmo.',
+        desc: 'Inspirada en los acantilados del sur de Mar del Plata, ACANTILADO es la colección deportiva de ZALUVO.' },
+      { id: 'atlantico', tag: 'Deportivo · XL', num: '06', name: 'ATLÁNTICO', segment: 'Unisex / Deportivo gran formato', icon: 'bolt', from: 'deportivos',
+        slogan: 'Que nada te detenga.',
+        desc: 'Inspirada en la fuerza del océano Atlántico y la energía de la costa marplatense, ATLÁNTICO es la colección deportiva de gran formato de ZALUVO.' }
+    ],
+
+    // Categorías de producto (colores por defecto). Para sumar gorras/bolsos: agregar acá y en products.
     categories: [
       { id: 'deportivos', name: 'Deportivos', active: true },
       { id: 'urbanos', name: 'Unisex & Dama', active: true }
@@ -176,6 +200,18 @@
       'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'
     ]
   };
+
+  // Asignación PROVISORIA de colección: reparte los productos de cada categoría entre sus colecciones.
+  (function () {
+    var cols = CATALOG.collections || [], n = {};
+    CATALOG.products.forEach(function (p) {
+      if (p.collection) return;
+      var opts = cols.filter(function (c) { return c.from === p.category; });
+      if (!opts.length) return;
+      n[p.category] = (n[p.category] || 0);
+      p.collection = opts[n[p.category]++ % opts.length].id;
+    });
+  })();
 
   function findProduct(id) {
     for (var i = 0; i < CATALOG.products.length; i++) {
