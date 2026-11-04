@@ -160,7 +160,6 @@
     jumpTo('#carrito', true); // muestra la sección 03: qué compraste, cantidades y total (el envío se calcula después)
   }
   function goStore(cat) {
-    if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) { jumpTo('#tienda'); if (cat) window.ZALUVO_MOBILE.goTo(cat); return; } // MOBILE
     if (Store && Store.locked()) { if (cat) Store.enterAisle(cat); else Store.showHall(); return; }
     jumpTo('#tienda');
     if (!Store) return;
@@ -1334,7 +1333,7 @@
       { leaf: [1207, 339, 159, 231] },
       { hot: [1423, 300, 140, 270] }
     ] };
-    var himg = $('#hall2'), hscene = himg && $('#hall2Scene'), hdoors = [], himgOn = !!himg, snapCam = false;
+    var himg = $('#hall2'), hscene = himg && $('#hall2Scene'), hdoors = [], himgOn = !!himg, snapCam = false, hpar = { x: 0, y: 0 }, cartOv = $('#cartOv');
     function pct(v, t) { return (v / t * 100) + '%'; }
     if (himg) {
       HIMG.doors.forEach(function (cfg, i) {
@@ -1362,7 +1361,7 @@
       hdoors.forEach(function (b, k) { b.classList.toggle('open', k === i); });
       setTimeout(function () { himg.classList.add('zoom'); }, 420);
       setTimeout(function () { himg.classList.add('fade'); }, 1150);
-      setTimeout(function () { done(); snapCam = true; }, 1500);
+      setTimeout(function () { done(); snapCam = true; }, 1400);
       setTimeout(function () { himg.classList.add('gone'); }, 1650);
     }
     // volver: aparece la sala de puertas desde la puerta de esa colección (si se conoce), y la puerta se cierra
@@ -1384,7 +1383,19 @@
       if (!d.d.active) { d.shake = 1; if (hdoors[i]) { hdoors[i].classList.remove('shake'); void hdoors[i].offsetWidth; hdoors[i].classList.add('shake'); } return; }
       tip.classList.remove('on');
       lock();
-      if (himg && !cur) { busy = true; himgEnter(i, function () { busy = false; selectAisle(d.d.id); vs = entryPx() + 4; }); return; }
+      if (himg && !cur) {
+        busy = true;
+        // se prepara el pasillo y se saca una "foto" de su entrada para verla a través de la puerta abierta
+        selectAisle(d.d.id); vs = entryPx() + 4;
+        camPos.set(cur.offX, 1.62, cur.offZ + cur.CAM_START); camera.position.copy(camPos); camera.rotation.set(-0.05, 0, 0);
+        try {
+          renderer.render(world, camera);
+          hdoors[i].style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', 0.85) + ')';
+          hdoors[i].classList.add('room');
+        } catch (e) {}
+        himgEnter(i, function () { busy = false; });
+        return;
+      }
       if (cur && cur.door === d) { goIn(0); return; }
       selectAisle(d.d.id); goIn(350);
     }
@@ -1554,6 +1565,13 @@
         if (ka >= 1) { var cb = anim.cb; anim = null; if (cb) cb(); }
       }
       if (locked && Math.abs(section.getBoundingClientRect().top) > 1) window.scrollTo(0, sectionTop());
+      // PARALLAX de la sala de puertas (imagen): el fondo se inclina apenas con el mouse y el carrito se mueve distinto (profundidad)
+      if (himg && visible) {
+        hpar.x += (mouse.tx - hpar.x) * Math.min(1, dt * 3.5); hpar.y += (mouse.ty - hpar.y) * Math.min(1, dt * 3.5);
+        var bx = hpar.x, by = hpar.y;
+        himg.style.transform = 'perspective(1400px) rotateY(' + (bx * 2.2).toFixed(3) + 'deg) rotateX(' + (-by * 1.4).toFixed(3) + 'deg) scale(1.06) translate(' + (-bx * 1.2).toFixed(3) + '%,' + (by * 0.9).toFixed(3) + '%)';
+        if (cartOv) cartOv.style.transform = 'translateX(calc(-50% + ' + (bx * 18).toFixed(1) + 'px)) translateY(' + (-by * 8).toFixed(1) + 'px)';
+      }
       if (!visible || paused || (himgVisible() && !himg.classList.contains('fade') && !cur)) return;
       var tt = now / 1000;
       mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 3);
@@ -1645,6 +1663,8 @@
     setDomMode('hall');
     syncBasket();
     requestAnimationFrame(frame);
+    // se arman los pasillos de antemano (ocultos) para que sus lentes ya estén cargados al abrir la puerta
+    setTimeout(function () { CATS.forEach(function (c, k) { setTimeout(function () { if (!aisles[c.id]) aisles[c.id] = buildAisle(c.id); }, k * 300); }); }, 1200);
 
     return {
       showHall: showHall,
@@ -2207,7 +2227,6 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); // MOBILE: exhibidor hexagonal (mobile.js)
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);
@@ -2222,7 +2241,7 @@
     return loadImg(tex(p.image)).then(function (im) { if (im) PIMG[p.id] = im; });
   }));
   Promise.race([Promise.all([fontsReady, brandReady, doorsReady]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
-    if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) Store = initStore(); // MOBILE: sin tienda 3D
+    Store = initStore();
     renderCart();
   });
 })();
