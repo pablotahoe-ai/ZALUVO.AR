@@ -684,12 +684,12 @@
       var scene = new T.Scene();
       scene.background = new T.Color(BG);
       scene.fog = new T.Fog(BG, 18, 60);
-      var WZ = -6, SPX = 3.0, n = DOORS.length, HH = 5.4, WW = 30;
+      var WZ = -6, SPX = 3.25, n = DOORS.length, HH = 5.4, WW = 32;
       var hFloor = MAT.floor.clone(); hFloor.color = new T.Color(0x57534e); hFloor.roughness = 0.3; hFloor.envMapIntensity = 1;
       var floor = new T.Mesh(WP(WW, 18, 0, 0, 3), hFloor);
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, WZ + 9); scene.add(floor);
       // pared de listones de nogal con huecos reales para cada puerta
-      var DW = 1.9, DH = 3.44, DK = DW / 2.2, xs = DOORS.map(function (d, i) { return (i - (n - 1) / 2) * SPX; });
+      var DW = 2.01, DH = 3.44, DK = DW / 2.2, xs = DOORS.map(function (d, i) { return (i - (n - 1) / 2) * SPX; });
       function wallPiece(x0, x1, y0, y1) {
         if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
         var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -918,7 +918,7 @@
       for (var cz = zFront - 2; cz > zEnd + 1; cz -= SP) ceilingLight(scene, 0, cz, 3.4, 0.24);
       // pared de entrada (vista desde adentro) con el hueco de la puerta
       var fw = MAT.walnut;
-      [[-HALF, -0.95, 0, 3.44], [0.95, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
+      [[-HALF, -1.005, 0, 3.44], [1.005, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
         var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), fw);
         m.rotation.y = Math.PI; m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zFront); scene.add(m);
       });
