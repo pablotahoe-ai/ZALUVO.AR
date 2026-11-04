@@ -15,8 +15,12 @@
   var C = Z.CATALOG;
   var IMG = window.ZALUVO_IMG || {};
   // En la tienda cada COLECCIÓN es una puerta / un pasillo.
-  var CATS = C.collections || [];
-  var P = C.products.filter(function (p) { return CATS.some(function (c) { return c.id === p.collection; }); });
+  // ALLC: todas las colecciones. CATS: las que tienen puerta (las que tienen parent viven dentro de la puerta de su parent).
+  var ALLC = C.collections || [];
+  var CATS = ALLC.filter(function (c) { return !c.parent; });
+  var P = C.products.filter(function (p) { return ALLC.some(function (c) { return c.id === p.collection; }); });
+  function groupsOf(id) { return ALLC.filter(function (c) { return c.id === id || c.parent === id; }); }
+  function byGroup(gid) { return P.filter(function (p) { return p.collection === gid; }); }
   var IS_FILE = location.protocol === 'file:';
   var IS_LOCALHOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var BRAND = {}; // imágenes de marca (data URI) para dibujar en el 3D
@@ -24,8 +28,8 @@
 
   /* ================= utilidades ================= */
   function $(s, r) { return (r || document).querySelector(s); }
-  function byCat(id) { return P.filter(function (p) { return p.collection === id; }); }
-  function catOf(id) { return CATS.filter(function (x) { return x.id === id; })[0] || null; }
+  function byCat(id) { var ids = groupsOf(id).map(function (c) { return c.id; }); return P.filter(function (p) { return ids.indexOf(p.collection) >= 0; }); }
+  function catOf(id) { return ALLC.filter(function (x) { return x.id === id; })[0] || null; }
   function catName(id) { var c = catOf(id); return c ? c.name : ''; }
   function img(p) { return p.image; }
   function tex(path) { return IMG[path] || path; }
@@ -807,7 +811,7 @@
             var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9d6d0'); gr.addColorStop(0.5, '#b9b6b0'); gr.addColorStop(1, '#cfccc6');
             g.fillStyle = gr; g.fillRect(0, 0, w, h);
             for (var yy = 0; yy < h; yy += 2) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.06) + ')'; g.fillRect(0, yy, w, 1); }
-            var tg = d.active ? (col.tag || col.segment).toUpperCase() : 'MUY PRONTO';
+            var tg = d.active ? (col.tag || col.segment).toUpperCase() : 'RENOVANDO STOCK';
             g.textAlign = 'center'; g.fillStyle = '#1d1b19'; var fz = fitText(g, tg, w - 60, 64, '900');
             g.fillText(tg, w / 2, 120 + fz * 0.35);
           });
@@ -819,7 +823,7 @@
         var title = ctex(1400, 320, function (g, w, h) {
           g.textAlign = 'center';
           g.fillStyle = d.active ? '#ff8a3d' : 'rgba(170,160,148,.6)'; g.font = '800 40px Montserrat, sans-serif';
-          g.fillText((d.active ? 'COLECCIÓN ' + col.num : 'PRÓXIMAMENTE').split('').join(String.fromCharCode(8202, 8202)), w / 2, 62);
+          g.fillText((d.active ? 'COLECCIÓN ' + col.num : 'RENOVANDO STOCK').split('').join(String.fromCharCode(8202, 8202)), w / 2, 62);
           if (d.active) { g.shadowColor = 'rgba(255,190,130,.55)'; g.shadowBlur = 36; }
           g.fillStyle = d.active ? '#fdf8f1' : 'rgba(150,140,128,.55)'; var fs = fitText(g, d.name, w - 120, 190, '900');
           g.fillText(d.name, w / 2, 90 + fs * 0.92);
@@ -839,7 +843,7 @@
             g.fillStyle = '#16130f'; g.fillRect(0, 0, w, h);
             g.fillStyle = '#ff7a2a'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
             g.fillStyle = '#f3ece2'; g.textAlign = 'center'; g.font = '900 72px Montserrat, sans-serif';
-            g.fillText('PRÓXIMAMENTE'.split('').join(String.fromCharCode(8202)), w / 2, 102);
+            fitText(g, 'ESTAMOS RENOVANDO STOCK', w - 60, 62, '900'); g.fillText('ESTAMOS RENOVANDO STOCK', w / 2, 98);
           });
           var tM = new T.MeshStandardMaterial({ map: tape, roughness: 0.6, envMap: envMap, envMapIntensity: 0.3 });
           var band = new T.Mesh(new T.BoxGeometry(2.75, 0.4, 0.012), [MAT.charcoal, MAT.charcoal, MAT.charcoal, MAT.charcoal, tM, MAT.charcoal]);
@@ -941,12 +945,14 @@
       var HALF = 2.8, SP = 5.2, Z0 = -4;
       var list = byCat(catId);
       // sala chica: solo los modelos de la colección, sin repetir. Cada estación: tótem (con su back) de un lado y estantes del otro
-      var K = Math.max(2, Math.ceil(list.length / 5));
-      var ordered = list.filter(function (p) { return p.featured; }).concat(list.filter(function (p) { return !p.featured; }));
-      var heroes = ordered.slice(0, K), rest = ordered.slice(K), per = Math.ceil(rest.length / K);
-      var stations = heroes.map(function (p, k) { return { z: Z0 - k * SP, side: k % 2 ? 1 : -1, p: p, shelf: rest.slice(k * per, (k + 1) * per) }; });
+      var SEC = 5.6, SHELF_Z = -2.4; // cada sección: tótem destacado (derecha) + pared de estantes (izquierda)
+      var sections = groupsOf(catId).map(function (g, k) {
+        var gl = byGroup(g.id), ord = gl.filter(function (p) { return p.featured; }).concat(gl.filter(function (p) { return !p.featured; }));
+        return { g: g, hero: ord[0], rest: ord.slice(1), z: SHELF_Z - k * SEC };
+      }).filter(function (x) { return x.hero; });
+      var stations = sections.map(function (x) { return { z: x.z, side: 1, p: x.hero }; });
       var N = stations.length;
-      var zEnd = stations[N - 1].z - 6, zFront = 8;
+      var zEnd = stations[N - 1].z - 7.1, zFront = 8;
       var LEN = zFront - zEnd, zMid = (zFront + zEnd) / 2;
       var clickable = [], floaters = [], shelfIdx = 0;
 
@@ -954,10 +960,16 @@
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, zMid); scene.add(floor);
       var ceil = new T.Mesh(new T.PlaneGeometry(HALF * 2, LEN), SHOW.ceil);
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zMid); scene.add(ceil);
-      var wm = SHOW.wall;
+      var wm = SHOW.black, PW = 0.6, CH = 0.045; // ancho de panel y del canal negro entre paneles
+      var panelMats = ['#3e2f1f', '#4a3a27', '#36291b', '#443423'].map(function (c) { return new T.MeshStandardMaterial({ color: new T.Color(c), metalness: 0.65, roughness: 0.34, envMap: envMap, envMapIntensity: 0.6 }); });
       [-1, 1].forEach(function (s) {
-        var w = new T.Mesh(WP(LEN, H, 0, 0, 2.4), wm);
+        var w = new T.Mesh(new T.PlaneGeometry(LEN, H), wm);
         w.rotation.y = -s * Math.PI / 2; w.position.set(s * HALF, H / 2, zMid); scene.add(w);
+        for (var pz = zFront, k = 0; pz > zEnd + 0.01; pz -= PW, k++) {
+          var pwid = Math.min(PW, pz - zEnd) - CH;
+          var pnl = new T.Mesh(new T.BoxGeometry(0.03, H, pwid), panelMats[(k * 7 + (s > 0 ? 2 : 0)) % 4]);
+          pnl.position.set(s * (HALF - 0.015), H / 2, pz - CH / 2 - pwid / 2); scene.add(pnl);
+        }
         aoStrip(scene, LEN, s * HALF, zMid, -s, 0);
         // zócalo negro con un filo naranja ZALUVO (acento discreto)
         var sk = new T.Mesh(new T.BoxGeometry(0.03, 0.09, LEN), SHOW.black); sk.position.set(s * (HALF - 0.015), 0.045, zMid); scene.add(sk);
@@ -1036,39 +1048,53 @@
         var light = new T.PointLight(0xffe4c4, 1.35, 7, 2);
         light.position.set(s * 1.1, 3.0, z + 1.2); scene.add(light);
 
-        // estantería retroiluminada enfrente
-        var o = -s;
-        // luz de los spots sobre el panel (contraste suave con las zonas oscuras)
-        var wash = new T.Mesh(new T.PlaneGeometry(4.9, 2.9), new T.MeshBasicMaterial({ map: coneTex, color: 0xffc98f, transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false }));
-        wash.rotation.y = -o * Math.PI / 2; wash.position.set(o * (HALF - 0.012), H - 1.45, z); scene.add(wash);
-        var SLOTS = [[0, 1.45], [-1.45, 1.2], [1.45, 1.2], [0, 0.95], [-1.45, 1.75], [1.45, 1.75], [0, 1.95], [-1.45, 0.75], [1.45, 0.75]];
-        var items = st.shelf, nb = Math.ceil(items.length / 2);
-        [-2.2, -0.75, 0.75, 2.2].forEach(function (rz) { // rieles verticales negros
-          var rail = new T.Mesh(new T.BoxGeometry(0.03, 2.6, 0.03), SHOW.black); rail.position.set(o * (HALF - 0.02), 1.4, z + rz); scene.add(rail);
+      });
+
+      // PARED DE ESTANTES (como la referencia): cada estante va de canal a canal (2 paneles), en hileras escalonadas
+      sections.forEach(function (sec) {
+        var rest = sec.rest, SHELF_Z = sec.z;
+        var o = -1, ROWS = [0.95, 1.4, 1.85, 2.3], nb = Math.ceil(rest.length / 2);
+        var perRow = Math.max(1, Math.ceil(nb / ROWS.length)), width = (perRow * 2 + 1) * PW;
+        var c0 = Math.round((zFront - (SHELF_Z + width / 2)) / PW); // canal donde arranca la zona
+        var wash = new T.Mesh(new T.PlaneGeometry(width + 1.2, 3.2), new T.MeshBasicMaterial({ map: coneTex, color: 0xffc98f, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
+        wash.rotation.y = Math.PI / 2; wash.position.set(-HALF + 0.035, H - 1.6, SHELF_Z); scene.add(wash);
+        var bi = 0;
+        ROWS.forEach(function (y, r) {
+          for (var j = 0; j < perRow && bi < nb; j++, bi++) {
+            var cA = c0 + (r % 2) + j * 2, zA = zFront - cA * PW - CH / 2, zB = zA - 2 * PW, bz = (zA + zB) / 2;
+            var board = new T.Mesh(new T.BoxGeometry(0.32, 0.028, 2 * PW - 0.06), SHOW.black); board.position.set(o * (HALF - 0.03 - 0.16), y, bz); scene.add(board);
+            [zA, zB].forEach(function (cz) { // soporte: sale del canal negro entre paneles
+              var br = new T.Mesh(new T.BoxGeometry(0.34, 0.07, 0.014), SHOW.black); br.position.set(o * (HALF - 0.17), y - 0.045, cz); scene.add(br);
+            });
+            var spill = new T.Mesh(new T.PlaneGeometry(2 * PW - 0.05, 0.5), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false }));
+            spill.rotation.y = Math.PI / 2; spill.rotation.z = Math.PI; spill.position.set(-HALF + 0.034, y - 0.26, bz); scene.add(spill);
+            var lstrip = new T.Mesh(new T.BoxGeometry(0.01, 0.004, 2 * PW - 0.12), led(0xffe2bc)); lstrip.position.set(o * (HALF - 0.08), y - 0.016, bz); scene.add(lstrip);
+            rest.slice(bi * 2, bi * 2 + 2).forEach(function (pp, c, arr) {
+              var m = productPlane(pp, 0.46);
+              m.position.set(o * (HALF - 0.2), y + 0.12, bz + (arr.length === 1 ? 0 : (c ? -0.28 : 0.28)));
+              m.rotation.y = -o * 0.97;
+              scene.add(m); clickable.push(m);
+            });
+          }
         });
-        for (var bi = 0; bi < nb; bi++) {
-          var sl = SLOTS[bi % SLOTS.length], bz = z + sl[0], y = sl[1];
-          var board = new T.Mesh(new T.BoxGeometry(0.36, 0.022, 1.25), SHOW.black); board.position.set(o * (HALF - 0.2), y, bz); scene.add(board);
-          [-0.5, 0.5].forEach(function (dz) { var br = new T.Mesh(new T.BoxGeometry(0.34, 0.04, 0.015), SHOW.black); br.position.set(o * (HALF - 0.19), y - 0.03, bz + dz); scene.add(br); });
-          var spill = new T.Mesh(new T.PlaneGeometry(1.3, 0.55), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
-          spill.rotation.y = -o * Math.PI / 2; spill.rotation.z = Math.PI; spill.position.set(o * (HALF - 0.04), y - 0.28, bz); scene.add(spill);
-          var bsh = new T.Mesh(new T.PlaneGeometry(1.2, 0.34), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.3, depthWrite: false }));
-          bsh.rotation.x = -Math.PI / 2; bsh.rotation.z = Math.PI / 2; bsh.position.set(o * (HALF - 0.2), y + 0.012, bz); scene.add(bsh);
-          items.slice(bi * 2, bi * 2 + 2).forEach(function (pp, c, arr) {
-            var m = productPlane(pp, 0.5);
-            m.position.set(o * (HALF - 0.22), y + 0.13, bz + (arr.length === 1 ? 0 : (c ? 0.3 : -0.3)));
-            m.rotation.y = -o * 0.97;
-            scene.add(m); clickable.push(m);
+        var fr = new T.Mesh(new T.PlaneGeometry(width + 0.6, 1.4), new T.MeshBasicMaterial({ map: aoTex, color: 0xffc58a, transparent: true, opacity: 0.14, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+        fr.rotation.x = Math.PI / 2; fr.rotation.z = -Math.PI / 2; fr.position.set(-HALF + 0.7, 0.007, SHELF_Z); scene.add(fr);
+        // rótulo de la sección sobre los estantes (si la sala tiene más de una)
+        if (sections.length > 1) {
+          var lab = ctex(1024, 150, function (g, w, h) {
+            g.textAlign = 'center'; g.fillStyle = '#ff8a3d'; g.font = '800 30px Montserrat, sans-serif';
+            g.fillText(sec.g.segment.toUpperCase().split('').join(String.fromCharCode(8202)), w / 2, 42);
+            g.fillStyle = '#f6efe6'; fitText(g, sec.g.name + (sec.g.tag ? '  ·  ' + sec.g.tag.toUpperCase() : ''), w - 60, 64, '900');
+            g.fillText(sec.g.name + (sec.g.tag ? '  ·  ' + sec.g.tag.toUpperCase() : ''), w / 2, 118);
           });
+          var lm = new T.Mesh(new T.PlaneGeometry(2.8, 0.41), new T.MeshBasicMaterial({ map: lab, transparent: true, toneMapped: false, depthWrite: false }));
+          lm.rotation.y = Math.PI / 2; lm.position.set(-HALF + 0.05, 2.95, SHELF_Z); scene.add(lm);
         }
-        // reflejo de la luz de la pared sobre el porcelanato brillante
-        var fr = new T.Mesh(new T.PlaneGeometry(4.6, 1.4), new T.MeshBasicMaterial({ map: aoTex, color: 0xffc58a, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-        fr.rotation.x = Math.PI / 2; fr.rotation.z = o * Math.PI / 2; fr.position.set(o * (HALF - 0.7), 0.007, z); scene.add(fr);
       });
 
       // cartel de pie con la explicación de la colección, al costado de la entrada (se lee o se pasa de largo)
       (function () {
-        var sg = new T.Group(); sg.position.set(-1.75, 0, 1.2); sg.rotation.y = 0.5; scene.add(sg);
+        var sg = new T.Group(); sg.position.set(-1.7, 0, 2.2); sg.rotation.y = 0.5; scene.add(sg);
         var sMat = new T.MeshBasicMaterial({ map: signTexture(catOf(catId)), toneMapped: false, color: 0xe6e6e6 });
         var board = new T.Group(); board.position.set(0, 0.05, 0.16); board.rotation.x = -0.13; sg.add(board);
         var face = new T.Mesh(new T.PlaneGeometry(1.16, 1.63), sMat); face.position.set(0, 0.93, 0.024); board.add(face);
@@ -1177,7 +1203,7 @@
     var vs = 0, locked = false, overEnd = 0, overStart = 0, hintT = null;
     function sectionTop() { return section.getBoundingClientRect().top + window.scrollY; }
     function entryPx() { return window.innerHeight * ENTRY; }
-    function aislePx() { return cur ? cur.N * 0.8 * window.innerHeight : 1; }
+    function aislePx() { return cur ? Math.max(cur.N, 2) * 0.8 * window.innerHeight : 1; }
     function totalPx() { return cur ? window.innerHeight * (ENTRY + HOLD_A + HOLD_B) + aislePx() : 1; }
     function scrollIn() { return cur ? vs : 0; }
     function setHeight() { section.style.height = '100vh'; }
@@ -1336,9 +1362,9 @@
       return el('img', { src: c.toDataURL(), alt: '' });
     }
     DOORS.forEach(function (d, i) {
-      var b = el('button', { disabled: !d.active, title: d.active ? d.col.segment : 'Próximamente',
+      var b = el('button', { disabled: !d.active, title: d.active ? d.col.segment : 'Estamos renovando stock',
         onclick: function () { window.scrollTo(0, sectionTop()); openDoor(i); } },
-        pillIcon(d.icon), el('span', { text: d.name }), d.active ? null : el('em', { text: 'pronto' }));
+        pillIcon(d.icon), el('span', { text: d.name }), d.active ? null : el('em', { text: 'sin stock' }));
       hd.appendChild(b); pills.push(b);
     });
     function syncPills() { pills.forEach(function (b, i) { b.classList.toggle('on', !!(cur && cur.door === hall.doors[i])); }); }
@@ -1374,10 +1400,10 @@
           tip.classList.add('on');
         } else if (obj && obj.userData.door != null) {
           var dd = DOORS[obj.userData.door];
-          tip.querySelector('small').textContent = dd.active ? 'COLECCIÓN ' + dd.col.num : 'PRÓXIMAMENTE';
+          tip.querySelector('small').textContent = dd.active ? 'COLECCIÓN ' + dd.col.num : 'ESTAMOS RENOVANDO STOCK';
           tip.querySelector('b').textContent = dd.name;
           tip.querySelector('span').textContent = dd.active ? byCat(dd.id).length + ' modelos' : '';
-          tip.querySelector('em').textContent = dd.active ? 'Click para entrar' : 'Muy pronto en ZALUVO';
+          tip.querySelector('em').textContent = dd.active ? 'Click para entrar' : 'Volvé pronto';
           tip.classList.add('on');
         } else if (obj && obj.userData.exit) {
           tip.querySelector('small').textContent = 'SALIDA';
