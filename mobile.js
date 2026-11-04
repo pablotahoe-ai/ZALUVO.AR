@@ -33,7 +33,7 @@
   function fmt(n) { return '$ ' + Math.round(Number(n) || 0).toLocaleString('es-AR'); }
   function norm(a) { a = a % 360; if (a > 180) a -= 360; if (a < -180) a += 360; return a; }
 
-  api.start = function (app) {
+  function startExhibitor(app) {
     var Z = window.ZALUVO, C = Z && Z.CATALOG;
     var section = $('#tienda');
     if (!C || !section) return;
@@ -90,13 +90,9 @@
     info.appendChild(infoSlogan); info.appendChild(infoDesc);
     var infoWrap = el('div', 'wrap');
     infoWrap.appendChild(info);
-    var chips = el('div', 'mx-chips');
-    chips.setAttribute('role', 'group');
-    chips.setAttribute('aria-label', 'Colecciones');
-    infoWrap.appendChild(chips);
     root.appendChild(infoWrap);
 
-    var shades = [], grids = [], chipEls = [];
+    var shades = [], grids = [];
 
     faces.forEach(function (f, i) {
       var face = el('div', 'mx-face');
@@ -128,12 +124,6 @@
       face.appendChild(panel);
       prism.appendChild(face);
       shades.push(shade); grids.push(grid);
-
-      var chip = el('button', 'mx-chip', f.col.num + ' ' + f.col.name);
-      chip.type = 'button';
-      chip.addEventListener('click', function () { rotateTo(i); });
-      chips.appendChild(chip);
-      chipEls.push(chip);
     });
 
     section.appendChild(root);
@@ -190,7 +180,6 @@
       infoSeg.textContent = c.segment || c.tag || '';
       infoSlogan.textContent = c.slogan || '';
       infoDesc.textContent = c.desc || '';
-      chipEls.forEach(function (b, k) { b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
     }
 
     function apply() {
@@ -305,5 +294,113 @@
       for (var i = 0; i < N; i++) if (faces[i].col.id === id) { rotateTo(i); return; }
     };
     api.faces = N;
+  }
+
+  /* ---------- Promos: carrusel que avanza solo y se arrastra con el dedo ---------- */
+  function buildPromos() {
+    var Z = window.ZALUVO, C = Z && Z.CATALOG;
+    var section = $('#promos');
+    var list = (C && C.promos) || [];
+    var wrap = section && $('.wrap', section);
+    if (!wrap || !list.length) return;
+
+    var reduce = false;
+    try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+    var root = el('div', 'mp');
+    var scroller = el('div', 'mp-scroll');
+    scroller.setAttribute('role', 'region');
+    scroller.setAttribute('aria-label', 'Promociones');
+    var dotsEl = el('div', 'mp-dots');
+    var dots = [];
+    var cards = list.map(function (pr, i) {
+      var card = el('article', 'mp-card' + (pr.hot ? ' hot' : ''));
+      card.appendChild(el('span', 'mp-num', (i < 9 ? '0' : '') + (i + 1)));
+      card.appendChild(el('span', 'mp-tag', pr.tag));
+      card.appendChild(el('h3', 'mp-title', pr.title));
+      card.appendChild(el('p', 'mp-text', pr.text));
+      if (pr.image) {
+        var im = el('img', 'mp-img'); im.src = pr.image; im.alt = ''; im.draggable = false;
+        card.appendChild(im);
+      }
+      var lg = el('img', 'mp-logo'); lg.src = 'assets/brand/logotipo-white.png'; lg.alt = ''; lg.draggable = false;
+      card.appendChild(lg);
+      scroller.appendChild(card);
+      var d = el('button', 'mp-dot');
+      d.type = 'button';
+      d.setAttribute('aria-label', 'Promo ' + (i + 1));
+      d.addEventListener('click', function () { goTo(i); schedule(6000); });
+      dotsEl.appendChild(d);
+      dots.push(d);
+      return card;
+    });
+    root.appendChild(scroller);
+    root.appendChild(dotsEl);
+    wrap.appendChild(root);
+    section.classList.add('mp-on');
+
+    var n = cards.length, cur = 0, pressed = false, drag = null, vis = true, idleT = 0, raf = 0;
+
+    function centerOf(i) { var k = cards[i]; return k.offsetLeft - (scroller.clientWidth - k.offsetWidth) / 2; }
+    function nearest() {
+      var c = scroller.scrollLeft + scroller.clientWidth / 2, best = 0, bd = 1e9;
+      cards.forEach(function (k, i) { var d = Math.abs(k.offsetLeft + k.offsetWidth / 2 - c); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+    function mark() {
+      raf = 0;
+      var i = nearest();
+      if (i === cur && dots[i].classList.contains('on')) return;
+      cur = i;
+      dots.forEach(function (d, k) { d.classList.toggle('on', k === i); });
+    }
+    function goTo(i) {
+      scroller.scrollTo({ left: centerOf(i), behavior: reduce ? 'auto' : 'smooth' });
+    }
+    scroller.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+
+    /* giro automático */
+    function schedule(ms) { clearTimeout(idleT); if (reduce) return; idleT = setTimeout(tick, ms || 4200); }
+    function tick() {
+      if (!vis || document.hidden || pressed) { schedule(1500); return; }
+      goTo((cur + 1) % n);
+      schedule(4200);
+    }
+
+    /* dedo: el navegador desliza solo; mouse: arrastre manual */
+    scroller.addEventListener('pointerdown', function (e) {
+      pressed = true; clearTimeout(idleT);
+      if (e.pointerType === 'mouse' && e.button === 0) {
+        drag = { x: e.clientX, l: scroller.scrollLeft };
+        scroller.classList.add('drag');
+      }
+    });
+    scroller.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 3) { try { scroller.setPointerCapture(e.pointerId); } catch (x) {} }
+      scroller.scrollLeft = drag.l - dx;
+    });
+    function up() {
+      pressed = false;
+      if (drag) { drag = null; scroller.classList.remove('drag'); goTo(nearest()); }
+      schedule(5500);
+    }
+    scroller.addEventListener('pointerup', up);
+    scroller.addEventListener('pointercancel', up);
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) {
+        vis = en[0].isIntersecting;
+        if (vis) schedule(3000); else clearTimeout(idleT);
+      }, { threshold: 0.3 }).observe(root);
+    }
+    mark();
+    schedule(4200);
+  }
+
+  api.start = function (app) {
+    try { buildPromos(); } catch (e) { if (window.console) console.error('[ZALUVO mobile] promos', e); }
+    try { startExhibitor(app); } catch (e) { if (window.console) console.error('[ZALUVO mobile] exhibidor', e); }
   };
 })();

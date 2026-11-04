@@ -160,6 +160,7 @@
     jumpTo('#carrito', true); // muestra la sección 03: qué compraste, cantidades y total (el envío se calcula después)
   }
   function goStore(cat) {
+    if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) { jumpTo('#tienda'); if (cat) window.ZALUVO_MOBILE.goTo(cat); return; } // MOBILE
     if (Store && Store.locked()) { if (cat) Store.enterAisle(cat); else Store.showHall(); return; }
     jumpTo('#tienda');
     if (!Store) return;
@@ -2206,6 +2207,7 @@
   renderCart();
   initReveal();
   handleParams();
+  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); // MOBILE: exhibidor hexagonal (mobile.js)
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);
@@ -2220,7 +2222,7 @@
     return loadImg(tex(p.image)).then(function (im) { if (im) PIMG[p.id] = im; });
   }));
   Promise.race([Promise.all([fontsReady, brandReady, doorsReady]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
-    Store = initStore();
+    if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) Store = initStore(); // MOBILE: sin tienda 3D
     renderCart();
   });
 })();
