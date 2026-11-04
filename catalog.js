@@ -82,7 +82,7 @@
       { id: 'costera', tag: 'Unisex · Casual', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
         slogan: 'El mar marca el ritmo.',
         desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
-      { id: 'acantilado', tag: 'Deportivo · Unisex', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
+      { id: 'acantilado', door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Unisex', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
         slogan: 'Seguí tu ritmo.',
         desc: 'Inspirada en los acantilados del sur de Mar del Plata, ACANTILADO es la colección deportiva de ZALUVO.' },
       { id: 'atlantico', tag: 'Deportivo · XL', num: '06', name: 'ATLÁNTICO', segment: 'Unisex / Deportivo gran formato', icon: 'bolt', from: 'deportivos',

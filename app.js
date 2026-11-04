@@ -684,12 +684,12 @@
       var scene = new T.Scene();
       scene.background = new T.Color(BG);
       scene.fog = new T.Fog(BG, 18, 60);
-      var WZ = -6, SPX = 3.5, n = DOORS.length, HH = 5.4, WW = 34;
+      var WZ = -6, SPX = 3.0, n = DOORS.length, HH = 5.4, WW = 30;
       var hFloor = MAT.floor.clone(); hFloor.color = new T.Color(0x57534e); hFloor.roughness = 0.3; hFloor.envMapIntensity = 1;
       var floor = new T.Mesh(WP(WW, 18, 0, 0, 3), hFloor);
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, WZ + 9); scene.add(floor);
       // pared de listones de nogal con huecos reales para cada puerta
-      var DW = 2.2, DH = 3.44, xs = DOORS.map(function (d, i) { return (i - (n - 1) / 2) * SPX; });
+      var DW = 1.9, DH = 3.44, DK = DW / 2.2, xs = DOORS.map(function (d, i) { return (i - (n - 1) / 2) * SPX; });
       function wallPiece(x0, x1, y0, y1) {
         if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return;
         var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -740,17 +740,17 @@
         var x = xs[i], col = d.col;
         // marco de metal bronce oscuro
         [-1, 1].forEach(function (f) {
-          var post = new T.Mesh(new T.BoxGeometry(0.09, 3.53, 0.26), MAT.bronze); post.position.set(x + f * 1.145, 1.765, WZ); scene.add(post);
+          var post = new T.Mesh(new T.BoxGeometry(0.09, 3.53, 0.26), MAT.bronze); post.position.set(x + f * (DW / 2 + 0.045), 1.765, WZ); scene.add(post);
         });
-        var beam = new T.Mesh(new T.BoxGeometry(2.38, 0.09, 0.26), MAT.bronze); beam.position.set(x, 3.485, WZ); scene.add(beam);
+        var beam = new T.Mesh(new T.BoxGeometry(DW + 0.18, 0.09, 0.26), MAT.bronze); beam.position.set(x, 3.485, WZ); scene.add(beam);
         if (!d.active) { // sin pasillo detrás: un fondo oscuro
-          var back = new T.Mesh(new T.PlaneGeometry(2.2, 3.44), new T.MeshBasicMaterial({ color: 0x0b0a09 }));
+          var back = new T.Mesh(new T.PlaneGeometry(DW, 3.44), new T.MeshBasicMaterial({ color: 0x0b0a09 }));
           back.position.set(x, 1.72, WZ - 0.3); scene.add(back);
         }
         var cat = d.active ? byCat(d.id) : [];
         var feat = cat.filter(function (p) { return p.featured; })[0] || cat[0];
         // HOJA: roble, con mirilla vertical (adentro se ve un lente de la colección)
-        var pivot = new T.Group(); pivot.position.set(x - 1.1, 0, WZ + 0.06); scene.add(pivot);
+        var pivot = new T.Group(); pivot.position.set(x - DW / 2, 0, WZ + 0.06); pivot.scale.x = DK; scene.add(pivot); // hoja más finita
         var parts = [], dm = d.active ? MAT.oak : oakOff;
         var DIMG = d.active && col.door; // puerta diseñada (imagen) para esta colección
         if (DIMG) {
@@ -811,12 +811,12 @@
           g.fillStyle = d.active ? '#fdf8f1' : 'rgba(150,140,128,.55)'; var fs = fitText(g, d.name, w - 120, 190, '900');
           g.fillText(d.name, w / 2, 90 + fs * 0.92);
         });
-        var titleM = new T.Mesh(new T.PlaneGeometry(3.7, 0.845), new T.MeshBasicMaterial({ map: title, transparent: true, toneMapped: false, depthWrite: false }));
+        var titleM = new T.Mesh(new T.PlaneGeometry(3.0, 0.685), new T.MeshBasicMaterial({ map: title, transparent: true, toneMapped: false, depthWrite: false }));
         titleM.position.set(x, 3.98, WZ - 0.04); scene.add(titleM);
         var rec = { d: d, x: x, pivot: pivot, open: 0, target: 0, shake: 0, focus: 0 };
         if (d.active) {
           // luz bajo la puerta + charco cálido
-          var th = new T.Mesh(new T.BoxGeometry(2.1, 0.012, 0.02), led(0xffa060)); th.position.set(x, 0.008, WZ + 0.12); scene.add(th);
+          var th = new T.Mesh(new T.BoxGeometry(DW - 0.1, 0.012, 0.02), led(0xffa060)); th.position.set(x, 0.008, WZ + 0.12); scene.add(th);
           var pool = new T.Mesh(new T.PlaneGeometry(3.0, 1.6), new T.MeshBasicMaterial({ map: glowTex, color: 0xff8a3d, transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false }));
           pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.009, WZ + 0.55); scene.add(pool);
           var L = new T.PointLight(0xffc893, 0.9, 7, 2); L.position.set(x, 4.0, WZ + 2.0); scene.add(L); rec.light = L;
@@ -832,7 +832,7 @@
           var band = new T.Mesh(new T.BoxGeometry(2.75, 0.4, 0.012), [MAT.charcoal, MAT.charcoal, MAT.charcoal, MAT.charcoal, tM, MAT.charcoal]);
           band.position.set(1.1, 1.85, 0.075); band.rotation.z = 0.5; pivot.add(band); parts.push(band);
         }
-        shadowBlob(scene, 2.9, 0.5, x, 0.004, WZ + 0.1, 0.55);
+        shadowBlob(scene, DW + 0.7, 0.5, x, 0.004, WZ + 0.1, 0.55);
         parts.forEach(function (m) { m.userData = { door: i }; clickable.push(m); });
         doors.push(rec);
       });
@@ -918,7 +918,7 @@
       for (var cz = zFront - 2; cz > zEnd + 1; cz -= SP) ceilingLight(scene, 0, cz, 3.4, 0.24);
       // pared de entrada (vista desde adentro) con el hueco de la puerta
       var fw = MAT.walnut;
-      [[-HALF, -1.1, 0, 3.44], [1.1, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
+      [[-HALF, -0.95, 0, 3.44], [0.95, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
         var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), fw);
         m.rotation.y = Math.PI; m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zFront); scene.add(m);
       });
