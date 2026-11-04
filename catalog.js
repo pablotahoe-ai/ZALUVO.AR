@@ -70,22 +70,22 @@
     // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
     // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
     collections: [
-      { id: 'guemes', door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
+      { id: 'guemes', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
         slogan: 'La ciudad tiene su estilo.',
         desc: 'Inspirada en el movimiento, las calles y la personalidad de Mar del Plata, GÜEMES es la colección urbana de ZALUVO.' },
-      { id: 'perla', door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
+      { id: 'perla', count: 8, door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
         slogan: 'El verano te queda bien.',
         desc: 'Inspirada en La Perla, uno de los rincones más emblemáticos de la costa marplatense, PERLA es la colección más fresca y veraniega de ZALUVO.' },
-      { id: 'alem', door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
+      { id: 'alem', count: 6, door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
         slogan: 'Todos los días, tu estilo.',
         desc: 'Inspirada en Alem, una de las zonas más reconocidas de Mar del Plata, ALEM es la colección urbana femenina de ZALUVO.' },
-      { id: 'costera', door: 'assets/doors/costera.webp', tag: 'Unisex · Casual', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
+      { id: 'costera', count: 4, door: 'assets/doors/costera.webp', tag: 'Unisex · Casual', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
         slogan: 'El mar marca el ritmo.',
         desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
-      { id: 'acantilado', door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Unisex', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
+      { id: 'acantilado', count: 9, door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Unisex', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
         slogan: 'Seguí tu ritmo.',
         desc: 'Inspirada en los acantilados del sur de Mar del Plata, ACANTILADO es la colección deportiva de ZALUVO.' },
-      { id: 'atlantico', door: 'assets/doors/atlantico.webp', tag: 'Deportivo · XL', num: '06', name: 'ATLÁNTICO', segment: 'Unisex / Deportivo gran formato', icon: 'bolt', from: 'deportivos',
+      { id: 'atlantico', count: 12, door: 'assets/doors/atlantico.webp', tag: 'Deportivo · XL', num: '06', name: 'ATLÁNTICO', segment: 'Unisex / Deportivo gran formato', icon: 'bolt', from: 'deportivos',
         slogan: 'Que nada te detenga.',
         desc: 'Inspirada en la fuerza del océano Atlántico y la energía de la costa marplatense, ATLÁNTICO es la colección deportiva de gran formato de ZALUVO.' }
     ],
@@ -201,15 +201,16 @@
     ]
   };
 
-  // Asignación PROVISORIA de colección: reparte los productos de cada categoría entre sus colecciones.
+  // Asignación PROVISORIA de colección: toma de cada categoría la cantidad de modelos de cada colección (count).
+  // Los productos que sobran quedan fuera de la tienda hasta tener las fotos reales con sus códigos.
   (function () {
-    var cols = CATALOG.collections || [], n = {};
-    CATALOG.products.forEach(function (p) {
-      if (p.collection) return;
-      var opts = cols.filter(function (c) { return c.from === p.category; });
-      if (!opts.length) return;
-      n[p.category] = (n[p.category] || 0);
-      p.collection = opts[n[p.category]++ % opts.length].id;
+    var cols = CATALOG.collections || [], used = {};
+    cols.forEach(function (c) {
+      var n = 0;
+      CATALOG.products.forEach(function (p) {
+        if (n >= (c.count || 0) || used[p.id]) return;
+        if (p.collection ? p.collection === c.id : p.category === c.from) { p.collection = c.id; used[p.id] = 1; n++; }
+      });
     });
   })();
 

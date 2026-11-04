@@ -176,10 +176,14 @@ html.zl-locked{overflow:hidden}
 .hall-title h2::after{content:"";position:absolute;right:-.1em;bottom:0;width:42%;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12'%3E%3Cpath d='M3 9C60 2 140 1 197 4' fill='none' stroke='%23ff6a2b' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/100% 100%}
 .store:not([data-stop="0"]) .hall-title{opacity:0}
 .hall-title p{margin-top:4px;color:var(--muted);font-size:15px}
-.hall-doors{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:6px;pointer-events:auto;flex-wrap:nowrap;justify-content:center;white-space:nowrap}
+.cart-ov{position:absolute;z-index:1;left:50%;bottom:-20px;width:min(56vw,760px);height:auto;transform:translateX(-50%);pointer-events:none;user-select:none;filter:drop-shadow(0 -10px 40px rgba(0,0,0,.45))}
+.store.nogl .cart-ov{display:none}
+.hall-doors{position:absolute;left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);bottom:calc(min(56vw,760px) * .387 - 12px);display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:center}
+.hall-doors button{flex:none;white-space:nowrap}
 .hall-doors button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 13px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(14,12,11,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f3ece2;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:background .25s,color .25s,border-color .25s}
 .hall-doors button img{width:20px;height:20px}
 .hall-doors button em{font-style:normal;font-size:9px;letter-spacing:.14em;color:rgba(243,236,226,.5)}
+@media (max-width:900px){.cart-ov{width:min(80vw,620px)}.hall-doors{bottom:calc(min(80vw,620px) * .387 - 12px)}.hall-doors button{height:34px;padding:0 10px 0 8px;font-size:10px;letter-spacing:.08em}.hall-doors button img{width:16px;height:16px}.hall-doors button em{display:none}}
 .hall-doors button:hover:not([disabled]){border-color:rgba(255,106,43,.7)}
 .hall-doors button.on{background:linear-gradient(180deg,#ff8a3d,#ff6a1f);border-color:#ff8a3d;color:#fff;box-shadow:0 10px 30px rgba(255,106,43,.35)}
 .hall-doors button[disabled]{opacity:.45;cursor:default}
@@ -499,6 +503,7 @@ html.zl-locked{overflow:hidden}
   <section class="sec store" id="tienda" data-mode="hall" aria-label="La tienda">
     <div class="store-stage" id="storeStage">
       <canvas id="storeCanvas" aria-hidden="true"></canvas>
+      <img class="cart-ov" id="cartOv" src="assets/ui/cart.webp" alt="" aria-hidden="true">
       <div class="store-head"><div class="wrap"><div class="sec-head"><span class="num">02</span><span>La tienda</span><i></i><span class="aux" id="storeAux">Elegí tu pasillo</span></div></div></div>
       <div class="hud">
         <div class="hall-only hall-title" id="hallTitle"><h2>Elegí tu pasillo</h2><p>Tocá una puerta y entrá a comprar.</p></div>
@@ -568,7 +573,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v1.6 · 04/11/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v1.7 · 04/11/2026</p>
   </div>
 </footer>
 
