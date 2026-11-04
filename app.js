@@ -752,46 +752,56 @@
         // HOJA: roble, con mirilla vertical (adentro se ve un lente de la colección)
         var pivot = new T.Group(); pivot.position.set(x - 1.1, 0, WZ + 0.06); scene.add(pivot);
         var parts = [], dm = d.active ? MAT.oak : oakOff;
-        function slab(w, h, px, py) {
-          var geo = new T.BoxGeometry(w, h, 0.07), uv = geo.attributes.uv; // veta a escala real (1 textura = 1.4 m)
-          for (var q = 0; q < uv.count; q++) uv.setXY(q, (uv.getX(q) * w + px) / 1.4, (uv.getY(q) * h + py) / 1.4);
-          var m = new T.Mesh(geo, dm); m.position.set(px, py, 0); pivot.add(m); parts.push(m); return m;
+        var DIMG = d.active && col.door; // puerta diseñada (imagen) para esta colección
+        if (DIMG) {
+          // hoja completa con la imagen de frente; atrás y cantos en madera del mismo tono
+          var dTex = loader.load(tex(col.door)); dTex.encoding = T.sRGBEncoding; dTex.anisotropy = maxAniso;
+          var faceM = new T.MeshStandardMaterial({ map: dTex, emissive: 0xffffff, emissiveMap: dTex, emissiveIntensity: 0.45, roughness: 0.55, envMap: envMap, envMapIntensity: 0.25 });
+          var backM = MAT.oak.clone(); backM.color = new T.Color(0xd99a5c);
+          var leaf = new T.Mesh(new T.BoxGeometry(2.2, 3.44, 0.07), [backM, backM, backM, backM, faceM, backM]);
+          leaf.position.set(1.1, 1.72, 0); pivot.add(leaf); parts.push(leaf);
+        } else {
+          function slab(w, h, px, py) {
+            var geo = new T.BoxGeometry(w, h, 0.07), uv = geo.attributes.uv; // veta a escala real (1 textura = 1.4 m)
+            for (var q = 0; q < uv.count; q++) uv.setXY(q, (uv.getX(q) * w + px) / 1.4, (uv.getY(q) * h + py) / 1.4);
+            var m = new T.Mesh(geo, dm); m.position.set(px, py, 0); pivot.add(m); parts.push(m); return m;
+          }
+          var gx0 = 0.26, gx1 = 0.66, gy0 = 1.05, gy1 = 3.0, gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2, gw = gx1 - gx0, gh = gy1 - gy0;
+          slab(2.2, gy0, 1.1, gy0 / 2);
+          slab(2.2, 3.44 - gy1, 1.1, (3.44 + gy1) / 2);
+          slab(gx0, gh, gx0 / 2, gcy);
+          slab(2.2 - gx1, gh, (2.2 + gx1) / 2, gcy);
+          // VITRINA en la mirilla: fondo retroiluminado, lente adentro, vidrio con reflejo y marco negro hundido
+          var vit = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: d.active ? vitTex : vitOffTex, toneMapped: false }));
+          vit.position.set(gcx, gcy, -0.03); pivot.add(vit);
+          if (feat) {
+            var pp = productPlane(feat, 0.8); pp.position.set(gcx + 0.17, 2.15, -0.012); pp.rotation.set(0, 0, 0.12); pivot.add(pp);
+          }
+          var refl = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: reflTex, transparent: true, opacity: d.active ? 0.55 : 0.3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+          refl.position.set(gcx, gcy, 0.02); pivot.add(refl);
+          var gl = new T.Mesh(new T.PlaneGeometry(gw, gh), doorGlass); gl.position.set(gcx, gcy, 0.019); pivot.add(gl); parts.push(gl);
+          // marco interior negro (bisel): 4 listones con profundidad
+          [[gw + 0.06, 0.035, gcx, gy0 - 0.012], [gw + 0.06, 0.035, gcx, gy1 + 0.012], [0.035, gh + 0.06, gx0 - 0.012, gcy], [0.035, gh + 0.06, gx1 + 0.012, gcy]].forEach(function (b) {
+            var m = new T.Mesh(new T.BoxGeometry(b[0], b[1], 0.1), frameBlack); m.position.set(b[2], b[3], 0); pivot.add(m);
+          });
+          // sombra interior en el borde del vidrio
+          var inS = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: innerShadowTex, transparent: true, depthWrite: false }));
+          inS.position.set(gcx, gcy, 0.0); pivot.add(inS);
+          var bar = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 1.3, 16), MAT.steel); bar.position.set(1.95, 1.45, 0.11); pivot.add(bar);
+          [0.85, 2.05].forEach(function (y) { var s2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.08, 10), MAT.steel); s2.rotation.x = Math.PI / 2; s2.position.set(1.95, y, 0.07); pivot.add(s2); });
+          // placa de metal grabada
+          var plq = ctex(720, 240, function (g, w, h) {
+            var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9d6d0'); gr.addColorStop(0.5, '#b9b6b0'); gr.addColorStop(1, '#cfccc6');
+            g.fillStyle = gr; g.fillRect(0, 0, w, h);
+            for (var yy = 0; yy < h; yy += 2) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.06) + ')'; g.fillRect(0, yy, w, 1); }
+            var tg = d.active ? (col.tag || col.segment).toUpperCase() : 'MUY PRONTO';
+            g.textAlign = 'center'; g.fillStyle = '#1d1b19'; var fz = fitText(g, tg, w - 60, 64, '900');
+            g.fillText(tg, w / 2, 120 + fz * 0.35);
+          });
+          var plM = new T.MeshStandardMaterial({ map: plq, metalness: 0.75, roughness: 0.32, envMap: envMap, envMapIntensity: 1, color: d.active ? 0xffffff : 0x8a847c });
+          var plate = new T.Mesh(new T.BoxGeometry(0.84, 0.28, 0.012), [MAT.steel, MAT.steel, MAT.steel, MAT.steel, plM, MAT.steel]);
+          plate.position.set(1.28, 1.62, 0.042); pivot.add(plate); parts.push(plate);
         }
-        var gx0 = 0.26, gx1 = 0.66, gy0 = 1.05, gy1 = 3.0, gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2, gw = gx1 - gx0, gh = gy1 - gy0;
-        slab(2.2, gy0, 1.1, gy0 / 2);
-        slab(2.2, 3.44 - gy1, 1.1, (3.44 + gy1) / 2);
-        slab(gx0, gh, gx0 / 2, gcy);
-        slab(2.2 - gx1, gh, (2.2 + gx1) / 2, gcy);
-        // VITRINA en la mirilla: fondo retroiluminado, lente adentro, vidrio con reflejo y marco negro hundido
-        var vit = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: d.active ? vitTex : vitOffTex, toneMapped: false }));
-        vit.position.set(gcx, gcy, -0.03); pivot.add(vit);
-        if (feat) {
-          var pp = productPlane(feat, 0.8); pp.position.set(gcx + 0.17, 2.15, -0.012); pp.rotation.set(0, 0, 0.12); pivot.add(pp);
-        }
-        var refl = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: reflTex, transparent: true, opacity: d.active ? 0.55 : 0.3, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
-        refl.position.set(gcx, gcy, 0.02); pivot.add(refl);
-        var gl = new T.Mesh(new T.PlaneGeometry(gw, gh), doorGlass); gl.position.set(gcx, gcy, 0.019); pivot.add(gl); parts.push(gl);
-        // marco interior negro (bisel): 4 listones con profundidad
-        [[gw + 0.06, 0.035, gcx, gy0 - 0.012], [gw + 0.06, 0.035, gcx, gy1 + 0.012], [0.035, gh + 0.06, gx0 - 0.012, gcy], [0.035, gh + 0.06, gx1 + 0.012, gcy]].forEach(function (b) {
-          var m = new T.Mesh(new T.BoxGeometry(b[0], b[1], 0.1), frameBlack); m.position.set(b[2], b[3], 0); pivot.add(m);
-        });
-        // sombra interior en el borde del vidrio
-        var inS = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshBasicMaterial({ map: innerShadowTex, transparent: true, depthWrite: false }));
-        inS.position.set(gcx, gcy, 0.0); pivot.add(inS);
-        var bar = new T.Mesh(new T.CylinderGeometry(0.016, 0.016, 1.3, 16), MAT.steel); bar.position.set(1.95, 1.45, 0.11); pivot.add(bar);
-        [0.85, 2.05].forEach(function (y) { var s2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.08, 10), MAT.steel); s2.rotation.x = Math.PI / 2; s2.position.set(1.95, y, 0.07); pivot.add(s2); });
-        // placa de metal grabada
-        var plq = ctex(720, 240, function (g, w, h) {
-          var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9d6d0'); gr.addColorStop(0.5, '#b9b6b0'); gr.addColorStop(1, '#cfccc6');
-          g.fillStyle = gr; g.fillRect(0, 0, w, h);
-          for (var yy = 0; yy < h; yy += 2) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.06) + ')'; g.fillRect(0, yy, w, 1); }
-          var tg = d.active ? (col.tag || col.segment).toUpperCase() : 'MUY PRONTO';
-          g.textAlign = 'center'; g.fillStyle = '#1d1b19'; var fz = fitText(g, tg, w - 60, 64, '900');
-          g.fillText(tg, w / 2, 120 + fz * 0.35);
-        });
-        var plM = new T.MeshStandardMaterial({ map: plq, metalness: 0.75, roughness: 0.32, envMap: envMap, envMapIntensity: 1, color: d.active ? 0xffffff : 0x8a847c });
-        var plate = new T.Mesh(new T.BoxGeometry(0.84, 0.28, 0.012), [MAT.steel, MAT.steel, MAT.steel, MAT.steel, plM, MAT.steel]);
-        plate.position.set(1.28, 1.62, 0.042); pivot.add(plate); parts.push(plate);
         // título grande sobre la puerta
         var title = ctex(1400, 320, function (g, w, h) {
           g.textAlign = 'center';

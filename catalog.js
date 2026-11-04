@@ -70,13 +70,13 @@
     // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
     // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
     collections: [
-      { id: 'guemes', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
+      { id: 'guemes', door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
         slogan: 'La ciudad tiene su estilo.',
         desc: 'Inspirada en el movimiento, las calles y la personalidad de Mar del Plata, GÜEMES es la colección urbana de ZALUVO.' },
       { id: 'perla', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
         slogan: 'El verano te queda bien.',
         desc: 'Inspirada en La Perla, uno de los rincones más emblemáticos de la costa marplatense, PERLA es la colección más fresca y veraniega de ZALUVO.' },
-      { id: 'alem', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
+      { id: 'alem', door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
         slogan: 'Todos los días, tu estilo.',
         desc: 'Inspirada en Alem, una de las zonas más reconocidas de Mar del Plata, ALEM es la colección urbana femenina de ZALUVO.' },
       { id: 'costera', tag: 'Unisex · Casual', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
