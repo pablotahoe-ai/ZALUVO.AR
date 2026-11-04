@@ -176,9 +176,27 @@ html.zl-locked{overflow:hidden}
 .hall-title h2::after{content:"";position:absolute;right:-.1em;bottom:0;width:42%;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12'%3E%3Cpath d='M3 9C60 2 140 1 197 4' fill='none' stroke='%23ff6a2b' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/100% 100%}
 .store:not([data-stop="0"]) .hall-title{opacity:0}
 .hall-title p{margin-top:4px;color:var(--muted);font-size:15px}
-.cart-ov{position:absolute;z-index:1;left:50%;bottom:-20px;width:min(56vw,760px);height:auto;transform:translateX(-50%);pointer-events:none;user-select:none;filter:drop-shadow(0 -10px 40px rgba(0,0,0,.45))}
+.hall2{position:absolute;inset:0;z-index:0;overflow:hidden;background:#0d0b0a;transition:opacity .45s ease}
+.hall2.fade{opacity:0}.hall2.gone{display:none}
+.store[data-mode="aisle"] .hall2:not(.fade){pointer-events:none}
+.hall2-scene{position:absolute;left:50%;top:50%;width:max(100%,calc(100vh * 2.0829));aspect-ratio:1810/869;transform:translate(-50%,-50%) scale(1);transition:transform 1.15s cubic-bezier(.6,0,.25,1)}
+.hall2.zoom .hall2-scene{transform:translate(-50%,-50%) scale(3.4)}
+.h2-bg{display:block;width:100%;height:100%;user-select:none;pointer-events:none}
+.h2-door{position:absolute;padding:0;border:0;border-radius:2px;background:radial-gradient(ellipse at 45% 55%,#ffe0b8 0%,#ff9a50 30%,#3a1e0e 78%);cursor:pointer;perspective:900px;transition:box-shadow .3s}
+.h2-door.off{background:transparent;cursor:default}
+.h2-door .leaf{position:absolute;inset:0;overflow:hidden;transform-origin:0 50%;transition:transform .9s cubic-bezier(.5,0,.2,1),filter .3s}
+.h2-door .leaf img{position:absolute;max-width:none;height:auto;user-select:none;pointer-events:none}
+.h2-door:not(.off):hover{box-shadow:0 0 36px 4px rgba(255,138,61,.55)}
+.h2-door:not(.off):hover .leaf{transform:rotateY(-16deg);filter:brightness(1.12)}
+.h2-door.open .leaf,.h2-door.open:hover .leaf{transform:rotateY(-84deg);filter:brightness(.8)}
+.h2-door:focus-visible{outline:2px solid #ff8a3d;outline-offset:3px}
+.h2-door.shake{animation:h2shake .45s}
+@keyframes h2shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.store.nogl .hall2{display:none}
+.hall2.zoom~.hud .hall-only{opacity:0;transition:opacity .3s}
+.cart-ov{position:absolute;z-index:1;left:50%;bottom:-30px;width:min(48vw,660px);height:auto;transform:translateX(-50%);pointer-events:none;user-select:none;filter:drop-shadow(0 -10px 40px rgba(0,0,0,.45))}
 .store.nogl .cart-ov{display:none}
-.hall-doors{position:absolute;left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);bottom:calc(min(56vw,760px) * .387 - 12px);display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:center}
+.hall-doors{position:absolute;left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);bottom:calc(min(48vw,660px) * .387 - 24px);display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:center}
 .hall-doors button{flex:none;white-space:nowrap}
 .hall-doors button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 13px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(14,12,11,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f3ece2;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:background .25s,color .25s,border-color .25s}
 .hall-doors button img{width:20px;height:20px}
@@ -426,7 +444,6 @@ html.zl-locked{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="mobile.css">
 </head>
 <body>
 
@@ -504,10 +521,11 @@ html.zl-locked{overflow:hidden}
   <section class="sec store" id="tienda" data-mode="hall" aria-label="La tienda">
     <div class="store-stage" id="storeStage">
       <canvas id="storeCanvas" aria-hidden="true"></canvas>
+      <div class="hall2" id="hall2"><div class="hall2-scene" id="hall2Scene"><img class="h2-bg" src="assets/hall/hall.webp" alt="Sala de puertas ZALUVO"></div></div>
       <img class="cart-ov" id="cartOv" src="assets/ui/cart.webp" alt="" aria-hidden="true">
-      <div class="store-head"><div class="wrap"><div class="sec-head"><span class="num">02</span><span>La tienda</span><i></i><span class="aux" id="storeAux">Elegí tu pasillo</span></div></div></div>
+      <div class="store-head"><div class="wrap"><div class="sec-head"><span class="num">02</span><span>La tienda</span><i></i><span class="aux" id="storeAux">Explorá colecciones</span></div></div></div>
       <div class="hud">
-        <div class="hall-only hall-title" id="hallTitle"><h2>Elegí tu pasillo</h2><p>Tocá una puerta y entrá a comprar.</p></div>
+        <div class="hall-only hall-title" id="hallTitle"><h2>Elegí tu pasillo</h2><p>Accesorios para tu estilo de vida.</p></div>
         <div class="hall-only hall-doors" id="hallDoors" aria-label="Puertas"></div>
         <div class="wrap aisle-only">
           <div class="hud-tag"><span class="eyebrow" id="hudAisle">Pasillo 01</span><b id="hudCat">DEPORTIVOS</b></div>
@@ -574,7 +592,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v1.10 · 03/11/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v2.0 · 04/11/2026</p>
   </div>
 </footer>
 
@@ -632,7 +650,6 @@ html.zl-locked{overflow:hidden}
 <script src="vendor/qrcode.js"></script>
 <script src="catalog.js"></script>
 <script src="assets/img-data.js"></script>
-<script src="mobile.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -160,7 +160,6 @@
     jumpTo('#carrito', true); // muestra la sección 03: qué compraste, cantidades y total (el envío se calcula después)
   }
   function goStore(cat) {
-    if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) { jumpTo('#tienda'); if (cat) window.ZALUVO_MOBILE.goTo(cat); return; } // MOBILE
     if (Store && Store.locked()) { if (cat) Store.enterAisle(cat); else Store.showHall(); return; }
     jumpTo('#tienda');
     if (!Store) return;
@@ -1259,7 +1258,7 @@
       if (m === domMode) return;
       domMode = m;
       section.setAttribute('data-mode', m);
-      $('#storeAux').textContent = m === 'hall' || !cur ? 'Elegí tu pasillo' : catName(cur.cat);
+      $('#storeAux').textContent = m === 'hall' || !cur ? 'Explorá colecciones' : catName(cur.cat);
     }
     function animVs(to, dur, cb) { anim = { from: vs, to: to, t0: performance.now(), dur: dur || 1500, cb: cb }; }
 
@@ -1267,6 +1266,12 @@
     function push(delta) {
       if (!locked || !cur || exiting || busy || anim || PV.isOpen()) return;
       var tot = totalPx();
+      // con la sala de puertas en imagen, el pasillo arranca en su entrada: retroceder más allá vuelve a las puertas
+      if (himg && delta < 0 && vs + delta < entryPx() + 4) {
+        vs = entryPx() + 4; overStart -= delta;
+        if (overStart > window.innerHeight * 0.25) leaveByEntrance();
+        return;
+      }
       if (vs >= tot - 1 && delta > 0) { overEnd += delta; if (overEnd > window.innerHeight * 0.45) exitLoop(); return; }
       if (vs <= 1 && delta < 0) { overStart -= delta; if (overStart > window.innerHeight * 0.25) leaveByEntrance(); return; }
       overEnd = 0; overStart = 0;
@@ -1318,14 +1323,71 @@
       busy = true;
       setTimeout(function () { busy = false; animVs(entryPx() + 4, 2000); }, delay || 0);
     }
+    /* --- SALA DE PUERTAS CON IMAGEN (assets/hall/hall.webp): fondo fiel al diseño + puertas que se abren --- */
+    // coordenadas en px de la imagen (1810 x 869): hoja de cada puerta activa, zona de las apagadas
+    var HIMG = { w: 1810, h: 869, doors: [
+      { hot: [285, 300, 142, 270] },
+      { leaf: [494, 339, 152, 231] },
+      { leaf: [731, 340, 154, 230] },
+      { leaf: [967, 339, 154, 231] },
+      { leaf: [1207, 339, 159, 231] },
+      { hot: [1423, 300, 140, 270] }
+    ] };
+    var himg = $('#hall2'), hscene = himg && $('#hall2Scene'), hdoors = [], himgOn = !!himg, snapCam = false;
+    function pct(v, t) { return (v / t * 100) + '%'; }
+    if (himg) {
+      HIMG.doors.forEach(function (cfg, i) {
+        var r = cfg.leaf || cfg.hot, box = document.createElement('button');
+        box.className = 'h2-door' + (cfg.leaf ? '' : ' off'); box.type = 'button';
+        box.setAttribute('aria-label', DOORS[i] ? DOORS[i].name : 'Puerta');
+        box.style.left = pct(r[0], HIMG.w); box.style.top = pct(r[1], HIMG.h); box.style.width = pct(r[2], HIMG.w); box.style.height = pct(r[3], HIMG.h);
+        if (cfg.leaf) {
+          var leaf = document.createElement('div'); leaf.className = 'leaf';
+          var im = document.createElement('img'); im.src = 'assets/hall/hall.webp'; im.alt = '';
+          im.style.width = (HIMG.w / r[2] * 100) + '%'; im.style.left = (-r[0] / r[2] * 100) + '%'; im.style.top = (-r[1] / r[3] * 100) + '%';
+          leaf.appendChild(im); box.appendChild(leaf);
+        }
+        box.addEventListener('click', function () { openDoor(i); });
+        hscene.appendChild(box); hdoors.push(box);
+      });
+    }
+    function himgFocus(i) { // origen del zoom: centro de esa puerta
+      var r = HIMG.doors[i].leaf || HIMG.doors[i].hot;
+      hscene.style.transformOrigin = pct(r[0] + r[2] / 2, HIMG.w) + ' ' + pct(r[1] + r[3] * 0.55, HIMG.h);
+    }
+    // entrar: la puerta se abre, la cámara se acerca y aparece el pasillo
+    function himgEnter(i, done) {
+      himgFocus(i);
+      hdoors.forEach(function (b, k) { b.classList.toggle('open', k === i); });
+      setTimeout(function () { himg.classList.add('zoom'); }, 420);
+      setTimeout(function () { himg.classList.add('fade'); }, 1150);
+      setTimeout(function () { done(); snapCam = true; }, 1500);
+      setTimeout(function () { himg.classList.add('gone'); }, 1650);
+    }
+    // volver: aparece la sala de puertas desde la puerta de esa colección (si se conoce), y la puerta se cierra
+    function himgShow(i) {
+      if (!himg) return;
+      tip.classList.remove('on'); hovered = null; stage.style.cursor = '';
+      if (i != null && i >= 0) { himgFocus(i); hdoors.forEach(function (b, k) { b.classList.toggle('open', k === i); }); himg.classList.add('zoom'); }
+      himg.classList.remove('gone');
+      requestAnimationFrame(function () {
+        himg.classList.remove('fade');
+        setTimeout(function () { himg.classList.remove('zoom'); }, 60);
+        setTimeout(function () { hdoors.forEach(function (b) { b.classList.remove('open'); }); }, 700);
+      });
+    }
+    function himgVisible() { return himg && !himg.classList.contains('gone'); }
+
     function openDoor(i) {
       var d = hall.doors[i]; if (!d || busy) return;
-      if (!d.d.active) { d.shake = 1; return; }
+      if (!d.d.active) { d.shake = 1; if (hdoors[i]) { hdoors[i].classList.remove('shake'); void hdoors[i].offsetWidth; hdoors[i].classList.add('shake'); } return; }
       tip.classList.remove('on');
       lock();
+      if (himg && !cur) { busy = true; himgEnter(i, function () { busy = false; selectAisle(d.d.id); vs = entryPx() + 4; }); return; }
       if (cur && cur.door === d) { goIn(0); return; }
       selectAisle(d.d.id); goIn(350);
     }
+    function doorIndexOf(a) { var k = -1; hall.doors.forEach(function (d, j) { if (a && d === a.door) k = j; }); return k; }
     function enterAisle(catId) {
       var i = -1;
       hall.doors.forEach(function (d, k) { if (d.d.id === catId) i = k; });
@@ -1345,7 +1407,11 @@
       edgeHold = 180;
       unlock(); syncPills();
     }
-    function leaveByEntrance() { if (!exiting) animVs(0, 700, closeAisle); }
+    function leaveByEntrance() {
+      if (exiting) return;
+      if (himg) { var k = doorIndexOf(cur); himgShow(k); setTimeout(closeAisle, 350); return; }
+      animVs(0, 700, closeAisle);
+    }
     // Salida rápida (checkout / menú): cierra todo sin animación larga.
     function release() {
       if (exiting) { exiting = null; hall.copy.visible = false; }
@@ -1359,12 +1425,14 @@
       goStop(0);
       camTarget.copy(HALL_CAM); camPos.copy(HALL_CAM); camera.position.copy(HALL_CAM);
       setDomMode('hall'); endEl.classList.remove('on');
+      if (himg) { himg.classList.remove('zoom', 'fade', 'gone'); hdoors.forEach(function (b) { b.classList.remove('open'); }); }
       unlock();
     }
     // Loop: cruzar la puerta del fondo y volver a la elección de puertas.
     function exitLoop() {
       if (!cur || exiting) return;
       anim = null;
+      if (himg) setTimeout(function () { himgShow(null); }, 1700); // al cruzar la puerta del fondo aparece la sala de puertas
       var exitZ = cur.offZ + cur.zEnd;
       hall.copy.position.set(cur.offX, 0, exitZ - 0.05 - 10);
       hall.copy.visible = true;
@@ -1388,6 +1456,7 @@
     }
     function showHall() {
       if (!cur) { goStop(0); window.scrollTo(0, sectionTop()); return; }
+      if (himg) { var k = doorIndexOf(cur); himgShow(k); setTimeout(closeAisle, 350); return; }
       animVs(0, Math.min(2800, 900 + vs * 0.25), closeAisle);
     }
 
@@ -1421,6 +1490,7 @@
       ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
       mouse.tx = ndc.x; mouse.ty = ndc.y;
       if (busy || anim || exiting) return;
+      if (himgVisible() && !cur) { if (hovered) { hovered = null; stage.style.cursor = ''; } tip.classList.remove('on'); return; }
       ray.setFromCamera(ndc, camera);
       var hit = ray.intersectObjects(targets(), false)[0];
       var obj = hit && hit.distance < 16 ? hit.object : null;
@@ -1483,7 +1553,7 @@
         if (ka >= 1) { var cb = anim.cb; anim = null; if (cb) cb(); }
       }
       if (locked && Math.abs(section.getBoundingClientRect().top) > 1) window.scrollTo(0, sectionTop());
-      if (!visible || paused) return;
+      if (!visible || paused || (himgVisible() && !himg.classList.contains('fade') && !cur)) return;
       var tt = now / 1000;
       mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 3);
       mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 3);
@@ -1541,7 +1611,7 @@
         if (kx >= 1 && !exiting.done) { exiting.done = true; finishLoop(); }
       }
       var prevZ = camPos.z;
-      if (exiting) camPos.copy(camTarget); else camPos.lerp(camTarget, Math.min(1, dt * (cur ? 5 : 2.4)));
+      if (exiting || snapCam) { camPos.copy(camTarget); snapCam = false; } else camPos.lerp(camTarget, Math.min(1, dt * (cur ? 5 : 2.4)));
       var speed = Math.abs(camPos.z - prevZ) / Math.max(dt, 0.001);
       phase += dt * Math.min(speed, 6) * 1.6;
       var bob = cur ? look : 0;
@@ -2136,7 +2206,6 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); // MOBILE: exhibidor hexagonal (mobile.js)
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);
@@ -2151,7 +2220,7 @@
     return loadImg(tex(p.image)).then(function (im) { if (im) PIMG[p.id] = im; });
   }));
   Promise.race([Promise.all([fontsReady, brandReady, doorsReady]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
-    if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) Store = initStore(); // MOBILE: sin tienda 3D
+    Store = initStore();
     renderCart();
   });
 })();
