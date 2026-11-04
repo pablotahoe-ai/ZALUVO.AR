@@ -888,6 +888,39 @@
 
     /* --- PASILLO por categoría --- */
     var aisles = {};
+    /* --- SHOWROOM: materiales del pasillo (paneles bronce, porcelanato, techo claro, estantes negros) --- */
+    var SHOW = (function () {
+      function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = Math.min(255, ((n >> 16) & 255) * f), gg = Math.min(255, ((n >> 8) & 255) * f), b = Math.min(255, (n & 255) * f); return 'rgb(' + (r | 0) + ',' + (gg | 0) + ',' + (b | 0) + ')'; }
+      function canvasTex(w, h, draw) { var t = ctex(w, h, draw); t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+      // paneles verticales: 4 por tile (2.4 m) en bronce oscuro / champagne / marrón metalizado, juntas negras finas
+      var tones = ['#5a4430', '#7d6648', '#4a3828', '#6c5639'];
+      var panel = canvasTex(1024, 256, function (g, w, h) {
+        var pw = w / 4;
+        for (var i = 0; i < 4; i++) {
+          var gr = g.createLinearGradient(i * pw, 0, (i + 1) * pw, 0);
+          gr.addColorStop(0, tones[i]); gr.addColorStop(0.5, shade(tones[i], 1.12)); gr.addColorStop(1, shade(tones[i], 0.9));
+          g.fillStyle = gr; g.fillRect(i * pw, 0, pw, h);
+          for (var k = 0; k < 900; k++) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.025) + ')'; g.fillRect(i * pw + Math.random() * pw, Math.random() * h, 1, 2 + Math.random() * 10); }
+          g.fillStyle = '#0a0908'; g.fillRect(i * pw, 0, 5, h);
+        }
+      });
+      var wall = new T.MeshStandardMaterial({ map: panel, metalness: 0.55, roughness: 0.42, envMap: envMap, envMapIntensity: 0.9 });
+      // porcelanato gran formato (1.2 x 1.2 m) gris topo cálido, mate, juntas discretas
+      var tile = canvasTex(512, 512, function (g, w, h) {
+        g.fillStyle = '#6e6359'; g.fillRect(0, 0, w, h);
+        var id = g.getImageData(0, 0, w, h), d = id.data;
+        for (var i = 0; i < d.length; i += 4) { var n = (Math.random() - 0.5) * 8; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+        g.putImageData(id, 0, 0);
+        var cl = g.createRadialGradient(w * 0.3, h * 0.4, 10, w * 0.5, h * 0.5, w * 0.8); cl.addColorStop(0, 'rgba(255,255,255,.04)'); cl.addColorStop(1, 'rgba(0,0,0,.05)');
+        g.fillStyle = cl; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(40,32,26,.55)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
+      });
+      var floor = new T.MeshStandardMaterial({ map: tile, roughness: 0.72, metalness: 0.05, envMap: envMap, envMapIntensity: 0.35 });
+      var ceil = new T.MeshStandardMaterial({ color: 0xece6dd, roughness: 0.92, envMap: envMap, envMapIntensity: 0.15, emissive: 0x2a241e, emissiveIntensity: 0.6 });
+      var black = new T.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.4, metalness: 0.5, envMap: envMap, envMapIntensity: 0.7 });
+      return { wall: wall, floor: floor, ceil: ceil, black: black, orange: led(0xff6a1f) };
+    })();
+
     function buildAisle(catId) {
       var scene = new T.Group(); // el pasillo vive en el mismo mundo que el hall, detrás de su puerta
       var HALF = 2.8, SP = 5.6, Z0 = -5;
@@ -900,26 +933,30 @@
       var LEN = zFront - zEnd, zMid = (zFront + zEnd) / 2;
       var clickable = [], floaters = [], shelfIdx = 0;
 
-      var floor = new T.Mesh(WP(HALF * 2, LEN, 0, 0, 3), MAT.floor);
+      var floor = new T.Mesh(WP(HALF * 2, LEN, HALF, 0, 1.2), SHOW.floor);
       floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, zMid); scene.add(floor);
-      var ceil = new T.Mesh(WP(HALF * 2, LEN, 0, 0, 2.4), MAT.ceil);
+      var ceil = new T.Mesh(new T.PlaneGeometry(HALF * 2, LEN), SHOW.ceil);
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zMid); scene.add(ceil);
-      var wm = MAT.cement;
+      var wm = SHOW.wall;
       [-1, 1].forEach(function (s) {
-        var w = new T.Mesh(WP(LEN, H, 0, H / 2, 2.5), wm);
+        var w = new T.Mesh(WP(LEN, H, 0, 0, 2.4), wm);
         w.rotation.y = -s * Math.PI / 2; w.position.set(s * HALF, H / 2, zMid); scene.add(w);
         aoStrip(scene, LEN, s * HALF, zMid, -s, 0);
-        // cornisa con luz indirecta cálida
-        var shelfC = new T.Mesh(new T.BoxGeometry(0.12, 0.06, LEN), MAT.charcoal); shelfC.position.set(s * (HALF - 0.06), H - 0.32, zMid); scene.add(shelfC);
-        var top = new T.Mesh(new T.BoxGeometry(0.02, 0.012, LEN), led(0xffe2bc)); top.position.set(s * (HALF - 0.11), H - 0.285, zMid); scene.add(top);
-        var cove = new T.Mesh(new T.PlaneGeometry(LEN, 1.0), new T.MeshBasicMaterial({ map: aoTex, color: 0xffd6a6, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
-        cove.rotation.y = -s * Math.PI / 2; cove.rotation.z = Math.PI; cove.position.set(s * (HALF - 0.01), H - 0.8, zMid); scene.add(cove);
+        // zócalo negro con un filo naranja ZALUVO (acento discreto)
+        var sk = new T.Mesh(new T.BoxGeometry(0.03, 0.09, LEN), SHOW.black); sk.position.set(s * (HALF - 0.015), 0.045, zMid); scene.add(sk);
+        var ol = new T.Mesh(new T.BoxGeometry(0.005, 0.006, LEN), SHOW.orange); ol.position.set(s * (HALF - 0.032), 0.092, zMid); scene.add(ol);
+        // riel negro longitudinal en el techo con spots orientados a la pared
+        var rail = new T.Mesh(new T.BoxGeometry(0.11, 0.05, LEN - 0.4), SHOW.black); rail.position.set(s * 1.25, H - 0.025, zMid); scene.add(rail);
+        for (var rz = zFront - 1.5; rz > zEnd + 1; rz -= 1.4) {
+          var spot = new T.Group(); spot.position.set(s * 1.25, H - 0.05, rz); spot.rotation.z = s * 0.55; scene.add(spot);
+          var can = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.14, 16), SHOW.black); can.position.y = -0.08; spot.add(can);
+          var lens = new T.Mesh(new T.CircleGeometry(0.036, 16), led(0xfff0d8)); lens.position.y = -0.151; lens.rotation.x = Math.PI / 2; spot.add(lens);
+        }
       });
-      for (var cz = zFront - 2; cz > zEnd + 1; cz -= SP) ceilingLight(scene, 0, cz, 3.4, 0.24);
       // pared de entrada (vista desde adentro) con el hueco de la puerta
-      var fw = MAT.walnut;
+      var fw = SHOW.wall;
       [[-HALF, -1.005, 0, 3.44], [1.005, HALF, 0, 3.44], [-HALF, HALF, 3.44, H]].forEach(function (r) {
-        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), fw);
+        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2.4), fw);
         m.rotation.y = Math.PI; m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zFront); scene.add(m);
       });
 
@@ -984,9 +1021,9 @@
 
         // estantería retroiluminada enfrente
         var o = -s;
-        var bp = new T.Mesh(WP(4.7, 2.0, z, 1.55, 2), MAT.walnut);
-        bp.rotation.y = -o * Math.PI / 2; bp.position.set(o * (HALF - 0.04), 1.55, z); scene.add(bp);
-        var frame = new T.Mesh(new T.BoxGeometry(0.06, 2.12, 4.82), M.satin); frame.position.set(o * (HALF - 0.02), 1.55, z); scene.add(frame);
+        // luz de los spots sobre el panel (contraste suave con las zonas oscuras)
+        var wash = new T.Mesh(new T.PlaneGeometry(4.9, 2.9), new T.MeshBasicMaterial({ map: coneTex, color: 0xffc98f, transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false }));
+        wash.rotation.y = -o * Math.PI / 2; wash.position.set(o * (HALF - 0.012), H - 1.45, z); scene.add(wash);
         var shelfHead = ctex(1024, 96, function (g, w, h) {
           g.fillStyle = '#1c1b1a'; g.fillRect(0, 0, w, h);
           g.fillStyle = '#ece4d8'; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center';
@@ -995,14 +1032,13 @@
         var sh = new T.Mesh(new T.PlaneGeometry(4.7, 0.44), new T.MeshBasicMaterial({ map: shelfHead, toneMapped: false }));
         sh.rotation.y = -o * Math.PI / 2; sh.position.set(o * (HALF - 0.05), 2.8, z); scene.add(sh);
         [0.85, 1.45, 2.05].forEach(function (y) {
-          var board = new T.Mesh(new T.BoxGeometry(0.42, 0.04, 4.6), MAT.oak);
+          var board = new T.Mesh(new T.BoxGeometry(0.42, 0.025, 4.6), SHOW.black);
           board.position.set(o * (HALF - 0.23), y, z); scene.add(board);
-          var edge = new T.Mesh(new T.BoxGeometry(0.012, 0.006, 4.5), led(0xffe2bc));
-          edge.position.set(o * (HALF - 0.4), y - 0.024, z); scene.add(edge);
-          var spill = new T.Mesh(new T.PlaneGeometry(4.6, 0.6), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
+          [-2.1, 0, 2.1].forEach(function (bz) { var br = new T.Mesh(new T.BoxGeometry(0.4, 0.05, 0.02), SHOW.black); br.position.set(o * (HALF - 0.2), y - 0.035, z + bz); scene.add(br); });
+          var spill = new T.Mesh(new T.PlaneGeometry(4.6, 0.6), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false }));
           spill.rotation.y = -o * Math.PI / 2; spill.rotation.z = Math.PI; spill.position.set(o * (HALF - 0.05), y - 0.3, z); scene.add(spill);
           var bsh = new T.Mesh(new T.PlaneGeometry(4.6, 0.42), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.35, depthWrite: false }));
-          bsh.rotation.x = -Math.PI / 2; bsh.rotation.z = Math.PI / 2; bsh.position.set(o * (HALF - 0.23), y + 0.021, z); scene.add(bsh);
+          bsh.rotation.x = -Math.PI / 2; bsh.rotation.z = Math.PI / 2; bsh.position.set(o * (HALF - 0.23), y + 0.014, z); scene.add(bsh);
           for (var c = 0; c < 5; c++) {
             var pp = list[shelfIdx++ % list.length];
             var m = productPlane(pp, 0.62);
@@ -1047,7 +1083,7 @@
       // pared del fondo con hueco real para la puerta de salida
       var EW0 = 1.9 / 2 + 0.16, EH0 = 2.75 + 0.16;
       [[-HALF, -EW0, 0, H], [EW0, HALF, 0, H], [-EW0, EW0, EH0, H]].forEach(function (r) {
-        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2), MAT.walnut);
+        var m = new T.Mesh(WP(r[1] - r[0], r[3] - r[2], (r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 2.4), SHOW.wall);
         m.position.set((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, zEnd); scene.add(m);
       });
       var endM = new T.Mesh(new T.PlaneGeometry(2.8, 0.2 * 2.8), new T.MeshBasicMaterial({ map: endTex, transparent: true, toneMapped: false }));
