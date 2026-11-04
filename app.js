@@ -950,9 +950,12 @@
         var gl = byGroup(g.id), ord = gl.filter(function (p) { return p.featured; }).concat(gl.filter(function (p) { return !p.featured; }));
         return { g: g, hero: ord[0], rest: ord.slice(1), z: SHELF_Z - k * SEC };
       }).filter(function (x) { return x.hero; });
-      var stations = sections.map(function (x) { return { z: x.z, side: 1, p: x.hero }; });
+      // SALA CAMPAÑA (prueba en GÜEMES): sala corta, exhibición en la pared izquierda y panel de campaña a la derecha
+      var colc = catOf(catId), CAMP = colc && colc.layout === 'campaign';
+      if (CAMP) { var all = byCat(catId); sections = [{ g: colc, hero: all[0], rest: all, z: -1.6, one: true }]; }
+      var stations = sections.map(function (x) { return { z: x.z, side: 1, p: x.hero, skip: CAMP }; });
       var N = stations.length;
-      var zEnd = stations[N - 1].z - 7.1, zFront = 8;
+      var zEnd = CAMP ? -6.4 : stations[N - 1].z - 7.1, zFront = 8;
       var LEN = zFront - zEnd, zMid = (zFront + zEnd) / 2;
       var clickable = [], floaters = [], shelfIdx = 0;
 
@@ -990,6 +993,7 @@
       });
 
       stations.forEach(function (st, i) {
+        if (st.skip) return;
         var s = st.side, p = st.p, z = st.z;
         // TÓTEM
         var totem = new T.Group();
@@ -1052,8 +1056,8 @@
 
       // PARED DE ESTANTES (como la referencia): cada estante va de canal a canal (2 paneles), en hileras escalonadas
       sections.forEach(function (sec) {
-        var rest = sec.rest, SHELF_Z = sec.z;
-        var o = -1, ROWS = [0.95, 1.4, 1.85, 2.3], nb = Math.ceil(rest.length / 2);
+        var rest = sec.rest, SHELF_Z = sec.z, PB = sec.one ? 1 : 2; // lentes por estante
+        var o = -1, ROWS = sec.one ? [1.05, 1.6, 2.15] : [0.95, 1.4, 1.85, 2.3], nb = Math.ceil(rest.length / PB);
         var perRow = Math.max(1, Math.ceil(nb / ROWS.length)), width = (perRow * 2 + 1) * PW;
         var c0 = Math.round((zFront - (SHELF_Z + width / 2)) / PW); // canal donde arranca la zona
         var wash = new T.Mesh(new T.PlaneGeometry(width + 1.2, 3.2), new T.MeshBasicMaterial({ map: coneTex, color: 0xffc98f, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
@@ -1069,8 +1073,8 @@
             var spill = new T.Mesh(new T.PlaneGeometry(2 * PW - 0.05, 0.5), new T.MeshBasicMaterial({ map: aoTex, color: 0xffcf96, transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false }));
             spill.rotation.y = Math.PI / 2; spill.rotation.z = Math.PI; spill.position.set(-HALF + 0.034, y - 0.26, bz); scene.add(spill);
             var lstrip = new T.Mesh(new T.BoxGeometry(0.01, 0.004, 2 * PW - 0.12), led(0xffe2bc)); lstrip.position.set(o * (HALF - 0.08), y - 0.016, bz); scene.add(lstrip);
-            rest.slice(bi * 2, bi * 2 + 2).forEach(function (pp, c, arr) {
-              var m = productPlane(pp, 0.46);
+            rest.slice(bi * PB, bi * PB + PB).forEach(function (pp, c, arr) {
+              var m = productPlane(pp, sec.one ? 0.62 : 0.46);
               m.position.set(o * (HALF - 0.2), y + 0.12, bz + (arr.length === 1 ? 0 : (c ? -0.28 : 0.28)));
               m.rotation.y = -o * 0.97;
               scene.add(m); clickable.push(m);
@@ -1092,9 +1096,41 @@
         }
       });
 
+      if (CAMP) (function () {
+        var PWc = 3.0, PHc = 2.7, pz = -1.6, py = 1.75;
+        var draw = function (g, w, h, im) {
+          var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a4330'); gr.addColorStop(1, '#2a1f17');
+          g.fillStyle = gr; g.fillRect(0, 0, w, h);
+          if (im) { var sc = Math.max(w / im.width, h / im.height), iw = im.width * sc, ih = im.height * sc; g.drawImage(im, (w - iw) / 2, (h - ih) / 2, iw, ih);
+            var sh = g.createLinearGradient(0, 0, 0, h * 0.4); sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h * 0.4); }
+          g.textAlign = 'center';
+          g.fillStyle = '#ff8a3d'; g.font = '800 34px Montserrat, sans-serif';
+          g.fillText(('COLECCIÓN ' + colc.num).split('').join(String.fromCharCode(8202, 8202)), w / 2, 110);
+          g.fillStyle = '#fbf6ef'; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 30;
+          fitText(g, colc.name, w - 140, 190, '900'); g.fillText(colc.name, w / 2, 290);
+          g.font = 'italic 700 46px Montserrat, sans-serif'; g.fillStyle = '#ffd2a8'; g.fillText(colc.slogan, w / 2, 370);
+          g.shadowBlur = 0;
+          if (!im) drawIcon(g, colc.icon, w / 2, h * 0.68, 260, 'rgba(255,214,170,.9)');
+        };
+        var ct = ctex(1200, 1080, function (g, w, h) { draw(g, w, h, null); });
+        if (colc.campaign) loadImg(tex(colc.campaign)).then(function (im) { if (!im) return; draw(ct.image.getContext('2d'), ct.image.width, ct.image.height, im); ct.needsUpdate = true; });
+        var fr = new T.Mesh(new T.BoxGeometry(0.06, PHc + 0.12, PWc + 0.12), SHOW.black); fr.position.set(HALF - 0.06, py, pz); scene.add(fr);
+        var face = new T.Mesh(new T.PlaneGeometry(PWc, PHc), new T.MeshBasicMaterial({ map: ct, toneMapped: false }));
+        face.rotation.y = -Math.PI / 2; face.position.set(HALF - 0.095, py, pz); scene.add(face);
+        // filo naranja alrededor del panel + halo de retroiluminación
+        [[PWc + 0.06, 0.012, 0, PHc / 2 + 0.03], [PWc + 0.06, 0.012, 0, -PHc / 2 - 0.03], [0.012, PHc + 0.06, PWc / 2 + 0.03, 0], [0.012, PHc + 0.06, -PWc / 2 - 0.03, 0]].forEach(function (b) {
+          var e = new T.Mesh(new T.BoxGeometry(0.01, b[1], b[0]), led(0xff7a2a)); e.position.set(HALF - 0.1, py + b[3], pz + b[2]); scene.add(e);
+        });
+        var halo = new T.Mesh(new T.PlaneGeometry(PWc + 1.4, PHc + 1.2), new T.MeshBasicMaterial({ map: glowTex, color: 0xff8a3d, transparent: true, opacity: 0.28, blending: T.AdditiveBlending, depthWrite: false }));
+        halo.rotation.y = -Math.PI / 2; halo.position.set(HALF - 0.03, py, pz); scene.add(halo);
+        var pool = new T.Mesh(new T.PlaneGeometry(1.6, PWc + 0.6), new T.MeshBasicMaterial({ map: glowTex, color: 0xff9a50, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2; pool.position.set(HALF - 0.8, 0.008, pz); scene.add(pool);
+        var L = new T.PointLight(0xffd2a0, 1.1, 6, 2); L.position.set(0.6, 3.2, pz); scene.add(L);
+      })();
+
       // cartel de pie con la explicación de la colección, al costado de la entrada (se lee o se pasa de largo)
       (function () {
-        var sg = new T.Group(); sg.position.set(-1.7, 0, 2.2); sg.rotation.y = 0.5; scene.add(sg);
+        var sg = new T.Group(); if (CAMP) { sg.position.set(-1.6, 0, 3.4); sg.rotation.y = 0.55; } else sg.position.set(-1.7, 0, 2.2); if (!CAMP) sg.rotation.y = 0.5; scene.add(sg);
         var sMat = new T.MeshBasicMaterial({ map: signTexture(catOf(catId)), toneMapped: false, color: 0xe6e6e6 });
         var board = new T.Group(); board.position.set(0, 0.05, 0.16); board.rotation.x = -0.13; sg.add(board);
         var face = new T.Mesh(new T.PlaneGeometry(1.16, 1.63), sMat); face.position.set(0, 0.93, 0.024); board.add(face);
@@ -1114,8 +1150,8 @@
         g.fillText(catName(catId).toUpperCase(), w / 2, 214);
       });
       var signM = new T.Mesh(new T.PlaneGeometry(4.4, 0.88), new T.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false }));
-      signM.position.set(0, H - 0.72, Z0 + 3); scene.add(signM);
-      [-1, 1].forEach(function (k) { var c = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.3, 6), M.chrome); c.position.set(k * 2, H - 0.13, Z0 + 3); scene.add(c); });
+      signM.position.set(0, H - 0.72, Z0 + 3); if (!CAMP) scene.add(signM);
+      if (!CAMP) [-1, 1].forEach(function (k) { var c = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.3, 6), M.chrome); c.position.set(k * 2, H - 0.13, Z0 + 3); scene.add(c); });
 
       var endTex = ctex(1400, 280, function (g, w, h) {
         g.textAlign = 'center';

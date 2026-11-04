@@ -70,7 +70,7 @@
     // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
     // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
     collections: [
-      { id: 'guemes', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
+      { id: 'guemes', layout: 'campaign', campaign: 'assets/campaign/guemes.webp', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
         slogan: 'La ciudad tiene su estilo.',
         desc: 'Inspirada en el movimiento, las calles y la personalidad de Mar del Plata, GÜEMES es la colección urbana de ZALUVO.' },
       { id: 'perla', count: 8, door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
