@@ -358,10 +358,48 @@
     CATALOG.products.forEach(function (p) { var n = Number(map[p.code]); p.qty = isFinite(n) && n > 0 ? Math.floor(n) : 0; });
   }
 
+  /* MODELOS DEL CRM: el CRM publica (stock_publico/estado) por cada código de proveedor su nombre (n), colección (c),
+     foto opcional (f, ej. "U05" = foto de estudio de la web) y unidades disponibles (m). Si el CRM tiene modelos,
+     la tienda muestra SOLO esos (no hay lentes cargados a mano); si todavía no publicó ninguno, queda el catálogo
+     de respaldo todo "sin stock". Lo usan la web y el servidor (create-order) para validar cada pedido. */
+  var BASE = CATALOG.products.slice();
+  var NO_PHOTO = 'assets/products/sin-foto.webp';
+  function normName(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+  function loadCrm(pub) {
+    pub = pub || {};
+    var units = pub.stock || {}, info = pub.products || {}, codes = Object.keys(info);
+    if (!codes.length) { CATALOG.products = BASE; CATALOG.fromCrm = false; applyStock(units); return false; }
+    var colBy = {}, used = {}, firstOf = {}, list = [];
+    (CATALOG.collections || []).forEach(function (c) { colBy[normName(c.name)] = c; });
+    codes.sort().forEach(function (code) {
+      var it = info[code] || {}, col = colBy[normName(it.c)];
+      if (!col) return; // colección que la web no tiene (ej. gorras): no se muestra
+      var dep = col.from === 'deportivos', f = String(it.f || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      var key = /^[DU]\d{2}$/.test(f) ? f : '';
+      var id = 'c' + String(code).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), k = 2;
+      while (used[id]) id = id.slice(0, 16) + '-' + (k++);
+      used[id] = 1;
+      var n = Number(units[code]);
+      list.push({
+        id: id, code: String(code), name: String(it.n || code).slice(0, 40), category: dep ? 'deportivos' : 'urbanos', collection: col.id,
+        desc: 'Lentes de sol · ' + (col.segment || col.tag || col.name), price: CATALOG.unitPrice, stock: true,
+        featured: !firstOf[col.id], qty: isFinite(n) && n > 0 ? Math.floor(n) : 0,
+        image: key ? 'assets/products/front/' + key + '.webp' : NO_PHOTO,
+        side: key ? 'assets/products/side/' + key + '.webp' : NO_PHOTO,
+        group: key ? 'assets/products/group/' + key + '.webp' : NO_PHOTO,
+        color: dep ? '#64afee' : '#c8a27a'
+      });
+      firstOf[col.id] = 1;
+    });
+    CATALOG.products = list; CATALOG.fromCrm = true;
+    return true;
+  }
+
   var API = {
     CATALOG: CATALOG,
     inStock: inStock,
     applyStock: applyStock,
+    loadCrm: loadCrm,
     findProduct: findProduct,
     colorsOf: colorsOf,
     findColor: findColor,

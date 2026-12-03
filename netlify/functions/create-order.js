@@ -8,6 +8,7 @@
  */
 const Z = require('../../catalog.js');
 const L = require('../../server/lib.js');
+const S = require('./stock.js');
 
 const PAY_METHODS = ['mp', 'transfer'];
 const DELIVERY = ['ship', 'pickup'];
@@ -34,6 +35,11 @@ exports.handler = async function (event) {
     const items = (Array.isArray(body.items) ? body.items : []).map(function (i) {
       return { id: L.clean(i && i.id, 20), color: L.clean(i && i.color, 20), qty: Number(i && i.qty) };
     });
+
+    // Modelos y stock reales del CRM: si no se pueden leer, no se vende (nunca se vende lo que no sabemos si hay).
+    const pub = await S.getStock();
+    if (!pub) return L.json(503, { ok: false, error: 'No pudimos verificar el stock. Probá en un minuto.' });
+    Z.loadCrm(pub);
 
     let calc;
     try { calc = Z.computeOrder(items, { method: method, cp: customer.cp }); }

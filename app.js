@@ -15,7 +15,12 @@
   Z.applyStock({}); // STOCK: arranca todo fuera de stock hasta que el CRM informe (ver stockReady)
   // STOCK CRM: pide el stock disponible que publica el CRM (/api/stock). Si falla, queda todo "sin stock".
   var stockReady = (window.fetch ? fetch('/api/stock', { cache: 'no-store' }) : Promise.reject()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    if (j && j.ok && j.stock) { Z.applyStock(j.stock); try { document.dispatchEvent(new Event('zaluvo-stock')); } catch (e) {} }
+    if (!(j && j.ok)) return;
+    Z.loadCrm(j); // modelos y stock del CRM (si el CRM todavía no publicó modelos, queda el catálogo de respaldo en gris)
+    refreshP();
+    cart = sanitize(store.get(K.cart, [])); // el carrito guardado se revisa contra los modelos y el stock reales
+    try { renderCart(); } catch (e) {}
+    try { document.dispatchEvent(new Event('zaluvo-stock')); } catch (e) {}
   }).catch(function () {});
   var C = Z.CATALOG;
   var IMG = window.ZALUVO_IMG || {};
@@ -24,6 +29,7 @@
   var ALLC = C.collections || [];
   var CATS = ALLC.filter(function (c) { return !c.parent; });
   var P = C.products.filter(function (p) { return ALLC.some(function (c) { return c.id === p.collection; }); });
+  function refreshP() { P = C.products.filter(function (p) { return ALLC.some(function (c) { return c.id === p.collection; }); }); }
   function groupsOf(id) { return ALLC.filter(function (c) { return c.id === id || c.parent === id; }); }
   function byGroup(gid) { return P.filter(function (p) { return p.collection === gid; }); }
   var IS_FILE = location.protocol === 'file:';
@@ -1921,7 +1927,7 @@
         if (cartOv) cartOv.style.transform = 'translateX(calc(-50% + ' + (bx * 18).toFixed(1) + 'px)) translateY(' + (-by * 8).toFixed(1) + 'px)';
         if (sala) sala.bg.style.transform = 'translate(' + (-bx * 1.2).toFixed(3) + '%,' + (by * 0.8).toFixed(3) + '%) scale(1.02)'; // parallax del fondo de la sala
       }
-      if (salaOn) return; // en la sala no se dibuja el 3D
+      if (sala) return; // en la sala (y mientras entra) no se dibuja el 3D del hall
       if (!visible || paused || (himgVisible() && !himg.classList.contains('fade') && !cur)) return;
       var tt = now / 1000;
       mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 3);
@@ -2581,7 +2587,7 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); // MOBILE: exhibidor hexagonal (mobile.js)
+  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);
