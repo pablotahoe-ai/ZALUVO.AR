@@ -8,8 +8,8 @@
 const L = require('../../server/lib.js');
 
 const PROJECT = process.env.FB_PROJECT || 'zaluvo';
-const KEY = process.env.FB_API_KEY || 'AIzaSyDO3cmiwpEFfeg4sxZ-bu90pKqs8N17vUk'; // clave web de Firebase: es pública por diseño
-const URL = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/stock_publico/estado?key=' + KEY;
+const KEY = process.env.FB_API_KEY || ''; // opcional: el documento stock_publico/estado es de lectura pública, no hace falta clave (y sin clave escrita Netlify no frena el deploy)
+const URL = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/stock_publico/estado' + (KEY ? '?key=' + KEY : '');
 const TTL = 60 * 1000;
 let cache = null, cacheAt = 0;
 
