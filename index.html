@@ -194,9 +194,56 @@ html.zl-locked{overflow:hidden}
 .h2-door.shake{animation:h2shake .45s}
 @keyframes h2shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 .store.nogl .hall2{display:none}
+/* STOCK: modelos sin stock en gris */
+#pv.oos #pvFront,#pv.oos #pvSide,#pv.oos #pvGroup{filter:grayscale(1) brightness(.85);opacity:.7}
+#pv.oos #pvPrice{color:#8a8a8a}
+#pv.oos .step{opacity:.3;pointer-events:none}
+#pv.oos #pvAdd{background:#3a3a3a;color:#bbb;cursor:not-allowed}
+.fb-grid button.oos img{filter:grayscale(1);opacity:.6}.fb-grid button.oos div{color:#8a8a8a;font-weight:700}
 .hall2.zoom~.hud .hall-only{opacity:0;transition:opacity .3s}
 .cart-ov{position:absolute;z-index:1;left:50%;bottom:-30px;width:min(48vw,660px);height:auto;transform:translateX(-50%);pointer-events:none;user-select:none;filter:drop-shadow(0 -10px 40px rgba(0,0,0,.45))}
 .store.nogl .cart-ov{display:none}
+/* SALA: fondo con parallax + exhibidor de pie (izquierda) + carrito quieto (derecha) */
+.cart-ov{transition:scale .8s ease,translate .8s ease,opacity .5s ease}
+.cart-ov.go{scale:1.35;translate:0 6%;opacity:0;transition:scale .8s cubic-bezier(.4,0,.3,1),translate .8s cubic-bezier(.4,0,.3,1),opacity .45s ease .1s}
+.hall2.quick{transition:opacity .55s ease}
+.hall2.quick .hall2-scene{transition:transform .9s cubic-bezier(.3,0,.3,1)}
+.hall2.quick.zoom .hall2-scene{transform:translate(-50%,-50%) scale(1.45)}
+.store.sala-on .hud,.store.sala-on .store-head,.store.sala-on .tip{opacity:0;pointer-events:none;transition:opacity .3s}
+.store.sala-on #storeCanvas{visibility:hidden}
+.sala{position:absolute;inset:0;z-index:6;overflow:hidden;-webkit-user-select:none;user-select:none;background:#0d0b0a;opacity:0;pointer-events:none;transition:opacity .7s ease;--sx-w:200px;--sx-h:480px;--sx-ap:173px;--sx-r:200px;--sx-x:31%}
+.sala.on{opacity:1;pointer-events:auto}
+.sala-bg{position:absolute;top:66px;left:-1.5%;right:-1.5%;bottom:-1.5%;will-change:transform} /* arranca debajo del menú: se ve el cartel colgante entero */
+.sala-bg img{display:block;width:100%;height:100%;object-fit:cover;object-position:30% 40%;user-select:none;pointer-events:none}
+.sala-vig{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,6,5,.35) 0%,rgba(8,6,5,0) 18%,rgba(8,6,5,0) 78%,rgba(8,6,5,.45) 100%)}
+.sala-back{position:absolute;z-index:4;left:clamp(16px,2.4vw,40px);top:86px;height:42px;padding:0 20px;border-radius:999px;background:rgba(14,12,11,.8);border:1px solid rgba(255,255,255,.16);color:#f3ece2;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .25s}
+.sala-back:hover{border-color:rgba(255,106,43,.8)}
+/* exhibidor de pie */
+.sala-3d{position:absolute;inset:0;z-index:2;perspective:1700px;perspective-origin:50% 42%;pointer-events:none;opacity:0;transform:translateY(26px);transition:opacity .8s ease .25s,transform .9s cubic-bezier(.2,.8,.2,1) .25s}
+.sala.on .sala-3d{opacity:1;transform:none}
+.sx-gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:auto}
+.sx-ctrl{position:absolute;z-index:3;left:var(--sx-x);bottom:1.2%;transform:translateX(-50%);display:flex;align-items:center;gap:14px}
+.sx-count{min-width:96px;text-align:center;text-transform:uppercase;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.sx-count b{display:block;font-size:20px;font-weight:900;color:#fff}
+.sx-count span{display:block;font-size:9.5px;font-weight:700;letter-spacing:.18em;color:#f3ece2}
+.sx-arrow{flex:none;width:46px;height:46px;border-radius:50%;background:rgba(14,12,11,.78);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:1;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .25s,border-color .25s}
+.sx-arrow:hover{background:var(--accent);border-color:var(--accent)}
+/* carrito quieto a la derecha */
+.sala-cart{position:absolute;z-index:3;right:clamp(84px,8vw,140px);bottom:-6px;width:min(26vw,380px);display:flex;flex-direction:column;align-items:stretch;gap:10px;opacity:0;transform:translateY(20px);transition:opacity .7s ease .4s,transform .8s cubic-bezier(.2,.8,.2,1) .4s}
+.sala.on .sala-cart{opacity:1;transform:none}
+.sc-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 10px 10px 18px;border-radius:999px;background:rgba(14,12,11,.84);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sc-txt{display:flex;flex-direction:column;line-height:1.2}
+.sc-txt b{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#fff}
+.sc-txt span{font-size:15px;font-weight:800;color:var(--accent)}
+.sc-go{height:40px;padding:0 18px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.sala:not(.has) .sc-go{display:none}
+.sc-basket{position:relative}
+.sc-img{position:relative;z-index:2;display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 -8px 30px rgba(0,0,0,.5))}
+.sc-lenses{position:absolute;z-index:1;left:9%;right:9%;top:6%;height:58%;pointer-events:none}
+.sc-lenses img{position:absolute;width:34%;transform:translate(-50%,-50%) rotate(var(--r,0deg));filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+.sc-lenses img.new{animation:scdrop .8s cubic-bezier(.3,1.35,.5,1) both}
+@keyframes scdrop{from{transform:translate(-50%,-320%) rotate(0deg);opacity:0}to{transform:translate(-50%,-50%) rotate(var(--r,0deg));opacity:1}}
+@media (max-width:900px){.sala{--sx-x:30%}.sala-cart{width:min(36vw,300px);right:76px}}
 .hall-doors{position:absolute;left:16px;right:16px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);bottom:calc(min(48vw,660px) * .387 - 24px);display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:center}
 .hall-doors button{flex:none;white-space:nowrap}
 .hall-doors button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 13px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(14,12,11,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f3ece2;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:background .25s,color .25s,border-color .25s}
@@ -594,7 +641,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v2.4 · 03/11/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.0 · 03/12/2026</p>
   </div>
 </footer>
 
@@ -652,6 +699,7 @@ html.zl-locked{overflow:hidden}
 <script src="vendor/qrcode.js"></script>
 <script src="catalog.js"></script>
 <script src="assets/img-data.js"></script>
+<script src="assets/exhibidor.js"></script>
 <script src="mobile.js"></script>
 <script src="app.js"></script>
 </body>

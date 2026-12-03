@@ -70,16 +70,16 @@
     // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
     // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
     collections: [
-      { id: 'guemes', layout: 'campaign', campaign: 'assets/campaign/guemes.webp', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
+      { id: 'guemes', room: 'assets/rooms/guemes.webp', layout: 'campaign', campaign: 'assets/campaign/guemes.webp', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '01', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
         slogan: 'La ciudad tiene su estilo.',
         desc: 'Inspirada en el movimiento, las calles y la personalidad de Mar del Plata, GÜEMES es la colección urbana de ZALUVO.' },
-      { id: 'perla', count: 8, door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
+      { id: 'perla', room: 'assets/rooms/perla.webp', count: 8, door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
         slogan: 'El verano te queda bien.',
         desc: 'Inspirada en La Perla, uno de los rincones más emblemáticos de la costa marplatense, PERLA es la colección más fresca y veraniega de ZALUVO.' },
-      { id: 'alem', count: 6, door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
+      { id: 'alem', room: 'assets/rooms/alem.webp', count: 6, door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
         slogan: 'Todos los días, tu estilo.',
         desc: 'Inspirada en Alem, una de las zonas más reconocidas de Mar del Plata, ALEM es la colección urbana femenina de ZALUVO.' },
-      { id: 'costera', count: 4, door: 'assets/doors/costera.webp', tag: 'Deportivo · Unisex', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
+      { id: 'costera', room: 'assets/rooms/costera.webp', count: 4, door: 'assets/doors/costera.webp', tag: 'Deportivo · Unisex', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
         slogan: 'El mar marca el ritmo.',
         desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
       { id: 'acantilado', parent: 'costera', count: 9, door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Full Frame', num: '05', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
@@ -303,7 +303,7 @@
       var p = findProduct(String(it.id));
       var q = Number(it.qty);
       if (!p) throw new Error('Producto inexistente');
-      if (!p.stock) throw new Error('Sin stock: ' + p.code);
+      if (!inStock(p)) throw new Error('Sin stock: ' + p.code);
       if (!Number.isInteger(q) || q < 1 || q > CATALOG.limits.maxQtyPerItem) throw new Error('Cantidad inválida');
       var col = findColor(p, it.color);
       if (!col) throw new Error('Color inválido: ' + p.code);
@@ -350,8 +350,18 @@
     };
   }
 
+  /* STOCK: viene del CRM (Firebase). p.qty = unidades disponibles (null = sin dato, ej. en el servidor).
+     En la web se arranca con todo en 0 hasta que el CRM informe el stock real. */
+  function inStock(p) { return !!p && p.stock !== false && (p.qty == null || p.qty > 0); }
+  function applyStock(map) { // map: { codigo: unidades }
+    map = map || {};
+    CATALOG.products.forEach(function (p) { var n = Number(map[p.code]); p.qty = isFinite(n) && n > 0 ? Math.floor(n) : 0; });
+  }
+
   var API = {
     CATALOG: CATALOG,
+    inStock: inStock,
+    applyStock: applyStock,
     findProduct: findProduct,
     colorsOf: colorsOf,
     findColor: findColor,
