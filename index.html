@@ -81,6 +81,9 @@ input,select,textarea{font:inherit;color:inherit}
 .hero-media .slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s var(--ease)}
 .hero-media .slide.on{opacity:1}
 .hero-media img,.hero-media video{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.hero-media .slide.pair{display:flex;gap:3px;background:#07090f}
+.hero-media .slide.pair video{flex:1 1 0;min-width:0;object-position:50% 45%}
+@media (max-aspect-ratio:1/1){.hero-media .slide.pair video:nth-child(2){display:none}}
 .hero-media .slide.on img{animation:kb 14s linear both}
 @keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.12) translateX(-2%)}}
 .hero::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,var(--ink));pointer-events:none}
@@ -641,7 +644,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.1 · 03/12/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.2 · 04/12/2026</p>
   </div>
 </footer>
 

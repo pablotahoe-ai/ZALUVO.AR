@@ -38,7 +38,12 @@
     // "image" se usa como póster mientras carga el video (o solo, si no hay video).
     hero: [
       { video: 'assets/video/hero-1.mp4', image: 'assets/video/hero-1.jpg', kicker: 'Nuevos ingresos · Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
-      { video: 'assets/video/hero-2.mp4', image: 'assets/video/hero-2.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' }
+      { video: 'assets/video/hero-2.mp4', image: 'assets/video/hero-2.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' },
+      // Videos verticales: van de a 2, uno al lado del otro (en celular se ve uno solo, a pantalla completa)
+      { videos: ['assets/video/v-perla.mp4', 'assets/video/v-guemes.mp4'], image: 'assets/video/v-perla.jpg', kicker: 'Colecciones PERLA · GÜEMES', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
+      { videos: ['assets/video/v-alem.mp4', 'assets/video/v-atlantico.mp4'], image: 'assets/video/v-alem.jpg', kicker: 'Colecciones ALEM · ATLÁNTICO', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' },
+      { videos: ['assets/video/v-amigos.mp4', 'assets/video/v-pareja.mp4'], image: 'assets/video/v-amigos.jpg', kicker: 'Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
+      { videos: ['assets/video/v-ciclista.mp4', 'assets/video/v-lente.mp4'], image: 'assets/video/v-ciclista.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' }
     ],
 
     // PROMOCIONES (sección debajo del hero, antes de la tienda). Sirven para cualquier accesorio.

@@ -203,7 +203,26 @@
     var DUR = 7000, cur = -1, timer = null;
     slides.forEach(function (s, k) {
       var sl = el('div', { class: 'slide' });
-      if (s.video) {
+      if (s.videos) { // 2 videos verticales, uno al lado del otro; el slide termina cuando termina el más largo
+        sl.classList.add('pair');
+        var vs = s.videos.map(function (src, i) {
+          var pv = el('video', { playsinline: true, preload: i ? 'metadata' : 'auto', poster: src.replace(/\.mp4$/, '.jpg') });
+          pv.muted = true;
+          var so2 = el('source', { src: src, type: 'video/mp4' });
+          so2.addEventListener('error', function () { if (cur === k) { clearTimeout(timer); timer = setTimeout(next, DUR); } });
+          pv.appendChild(so2);
+          sl.appendChild(pv);
+          return pv;
+        });
+        vs.forEach(function (pv) {
+          pv.addEventListener('ended', function () {
+            if (cur !== k) return;
+            var long = vs.reduce(function (a, b) { return (b.duration || 0) > (a.duration || 0) ? b : a; });
+            if (pv === long || getComputedStyle(long).display === 'none') next(); // terminó el más largo (o el único visible)
+            else { try { pv.currentTime = 0; } catch (e) {} var pr2 = pv.play(); if (pr2 && pr2.catch) pr2.catch(function () {}); } // el más corto vuelve a empezar
+          });
+        });
+      } else if (s.video) {
         var v = el('video', { playsinline: true, preload: 'auto', poster: s.image });
         v.muted = true;
         // WebM (más liviano) y MP4 de respaldo: el navegador usa el que pueda reproducir.
@@ -254,13 +273,14 @@
       var dur = DUR;
       Array.prototype.forEach.call(media.children, function (c, j) {
         c.classList.toggle('on', j === k);
-        var v = c.querySelector('video');
-        if (!v) return;
-        if (j === k) {
-          try { v.currentTime = 0; } catch (e) {}
-          var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
-          if (v.duration) dur = v.duration * 1000;
-        } else v.pause();
+        Array.prototype.forEach.call(c.querySelectorAll('video'), function (v) {
+          if (j === k) {
+            if (getComputedStyle(v).display === 'none') { v.pause(); return; }
+            try { v.currentTime = 0; } catch (e) {}
+            var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+            if (v.duration) dur = Math.max(dur === DUR ? 0 : dur, v.duration * 1000);
+          } else v.pause();
+        });
       });
       dots.style.setProperty('--dur', dur + 'ms');
       Array.prototype.forEach.call(dots.children, function (d, j) {
@@ -268,7 +288,7 @@
       });
       if (changed) renderCopy(slides[k]);
       clearTimeout(timer);
-      if (!slides[k].video) timer = setTimeout(next, DUR);
+      if (!slides[k].video && !slides[k].videos) timer = setTimeout(next, DUR);
     }
     if (slides.length) show(Math.floor(Math.random() * slides.length));
   }
