@@ -85,6 +85,9 @@
   function waLink(msg) {
     return 'https://wa.me/' + encodeURIComponent(C.store.whatsapp) + '?text=' + encodeURIComponent(msg || C.store.whatsappGreeting);
   }
+  function waLinkPay(msg) { // WhatsApp de Matías (comprobantes de pago)
+    return 'https://wa.me/' + encodeURIComponent(C.store.payWhatsapp || C.store.whatsapp) + '?text=' + encodeURIComponent(msg);
+  }
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     var a = new Uint8Array(16); crypto.getRandomValues(a);
@@ -2514,26 +2517,28 @@
     function showTransfer(id, total, tr, demo) {
       tr = tr || C.store.transfer;
       openModal();
-      frame(3, 'Pedido reservado', 'Transferí el total y mandanos el comprobante. Tu pedido se confirma cuando se acredita.');
+      frame(3, '¡Gracias por tu compra!', 'Tu pedido quedó reservado. Mandale el comprobante de pago a Matías por WhatsApp y lo confirmamos.');
       sheet.insertBefore(el('div', { class: 'big-ok w' }, icon('i-clock')), sheet.querySelector('h2'));
       function kv(label, value, copy) {
         var b = copy ? el('button', { text: 'Copiar' }) : null;
         if (b) b.addEventListener('click', function () { copyText(String(copy)).then(function () { b.textContent = 'Copiado'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copiar'; b.classList.remove('ok'); }, 1800); }); });
         return el('div', { class: 'kv' }, el('div', null, el('small', { text: label }), el('b', { text: value })), b);
       }
+      var hasBank = !!(tr && tr.cbu && !/^0+$/.test(String(tr.cbu)) && !/completar/i.test(String(tr.bank || '')));
+      var waMsg = 'Hola Matías! Hice el pedido ' + id + ' por ' + fmt(total) + '. Te paso el comprobante de pago.';
       var data = el('div', null,
         kv('Pedido (poné este código en el concepto)', id, id),
         kv('Monto exacto', fmt(total), String(Math.round(total))),
-        kv('Alias', tr.alias, tr.alias),
-        kv('CBU', tr.cbu, tr.cbu),
-        kv('Titular · Banco', tr.holder + ' · ' + tr.bank, null));
+        hasBank ? kv('Alias', tr.alias, tr.alias) : null,
+        hasBank ? kv('CBU', tr.cbu, tr.cbu) : null,
+        hasBank ? kv('Titular · Banco', tr.holder + ' · ' + tr.bank, null) : null,
+        kv('WhatsApp de Matías (comprobante)', C.store.payWhatsappLabel || '', C.store.payWhatsappLabel || ''));
       var box = el('div', { class: 'tbox' });
       var isPhone = window.matchMedia('(max-width: 900px)').matches;
       if (!isPhone && window.qrcode && !IS_FILE) {
-        var url = location.origin + location.pathname + '?transferencia=' + encodeURIComponent(id) + '&monto=' + Math.round(total);
-        var qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
-        box.appendChild(el('div', null, el('div', { class: 'qr' }, el('img', { src: qr.createDataURL(6, 2), alt: 'QR con los datos de transferencia' })),
-          el('p', { class: 'qr-cap', text: 'Escaneá con el celu y copiá los datos desde tu home banking' })));
+        var qr = window.qrcode(0, 'M'); qr.addData(waLinkPay(waMsg)); qr.make();
+        box.appendChild(el('div', null, el('div', { class: 'qr' }, el('img', { src: qr.createDataURL(6, 2), alt: 'QR para enviar el comprobante por WhatsApp' })),
+          el('p', { class: 'qr-cap', text: 'Escaneá con el celu y mandale el comprobante a Matías por WhatsApp' })));
       } else if (!isPhone) {
         box.appendChild(el('div', null, el('div', { class: 'qr' }, el('b', { style: 'font-size:13px;text-align:center;color:#6b7386', text: 'El QR aparece cuando la tienda está online' }))));
       } else box.style.gridTemplateColumns = '1fr';
@@ -2541,7 +2546,7 @@
       append(sheet, [box,
         demo ? el('p', { class: 'sub', style: 'margin-top:14px;color:#d14b12', text: 'Modo prueba local: el pedido no se registró en la planilla.' }) : null,
         el('div', { class: 'acts' },
-          el('a', { class: 'wa-inline', href: waLink('Hola ZALUVO! Te mando el comprobante del pedido ' + id + ' por ' + fmt(total)), target: '_blank', rel: 'noopener noreferrer' }, icon('i-wa'), 'Enviar comprobante'),
+          el('a', { class: 'wa-inline', href: waLinkPay(waMsg), target: '_blank', rel: 'noopener noreferrer' }, icon('i-wa'), 'Enviar comprobante a Matías'),
           el('button', { class: 'btn btn-dark', text: 'Listo', onclick: close }))]);
     }
 

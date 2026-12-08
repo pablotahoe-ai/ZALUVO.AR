@@ -21,6 +21,9 @@
       currency: 'ARS',
       // TODO(Pablo): reemplazar por el WhatsApp oficial de la tienda (formato internacional sin +).
       whatsapp: '5492235431546',
+      // WhatsApp de Matías: a este número el cliente manda el comprobante de pago (formato internacional sin +).
+      payWhatsapp: '5491158310854',
+      payWhatsappLabel: '+54 9 11 5831-0854',
       whatsappGreeting: 'Hola ZALUVO! Quiero hacer una consulta.',
       instagram: '',
       email: '',
@@ -381,6 +384,7 @@
       if (!col) return; // colección que la web no tiene (ej. gorras): no se muestra
       var dep = col.from === 'deportivos', f = String(it.f || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       var key = /^[DU]\d{2}$/.test(f) ? f : '';
+      var crmKey = /^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(String(it.f || '').toUpperCase()) ? String(it.f).toUpperCase() : ''; // foto propia (assets/products/crm/<CODIGO>_<COLOR>_front|side.webp)
       var id = 'c' + String(code).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), k = 2;
       while (used[id]) id = id.slice(0, 16) + '-' + (k++);
       used[id] = 1;
@@ -389,9 +393,9 @@
         id: id, code: String(code), name: String(it.n || code).slice(0, 40), category: dep ? 'deportivos' : 'urbanos', collection: col.id,
         desc: 'Lentes de sol · ' + (col.segment || col.tag || col.name), price: CATALOG.unitPrice, stock: true,
         featured: !firstOf[col.id], qty: isFinite(n) && n > 0 ? Math.floor(n) : 0,
-        image: key ? 'assets/products/front/' + key + '.webp' : NO_PHOTO,
-        side: key ? 'assets/products/side/' + key + '.webp' : NO_PHOTO,
-        group: key ? 'assets/products/group/' + key + '.webp' : NO_PHOTO,
+        image: crmKey ? 'assets/products/crm/' + crmKey + '_front.webp' : key ? 'assets/products/front/' + key + '.webp' : NO_PHOTO,
+        side: crmKey ? 'assets/products/crm/' + crmKey + '_side.webp' : key ? 'assets/products/side/' + key + '.webp' : NO_PHOTO,
+        group: crmKey ? 'assets/products/crm/' + crmKey + '_front.webp' : key ? 'assets/products/group/' + key + '.webp' : NO_PHOTO,
         color: dep ? '#64afee' : '#c8a27a'
       });
       firstOf[col.id] = 1;
