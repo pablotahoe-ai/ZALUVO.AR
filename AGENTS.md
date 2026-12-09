@@ -54,3 +54,11 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - **Exhibidores** (celular `mobile.js` y escritorio `app.js`): muestran solo los `rep` (un lente por modelo). **Ficha de producto**: el selector de color son los artículos reales del modelo (`Z.variantsOf(p)`), cada uno con su foto y stock. El carrito y el servidor siguen trabajando por artículo (id por código); el color del carrito es siempre `'foto'`.
 - **Grilla "Ver todos"** (`app.js → GX`): todos los modelos de una colección en grande. Se abre desde el botón naranja del exhibidor (celular: pie de cada cara; escritorio: "Ver todos en grande" en la sala).
 - **Prueba local** (abrir `index.html` con doble clic): el stock se lee directo del documento público del CRM (`fetchStock` en `app.js`), el pago se simula. El exhibidor 3D usa en local las miniaturas de `assets/img-data-crm.js` (generado con `python server/gen-img-crm.py`; **volver a generarlo cuando cambien las fotos de `assets/products/crm/`**). Online ese archivo no se carga.
+
+## El CRM manda (v3.6)
+- **Stock, reservas, precios, envíos y pedidos viven en el CRM** (Firebase proyecto `zaluvo`, repo `crm-zaluvo`). La tienda no decide nada.
+- `server/crm.js`: el servidor entra a Firebase con el **usuario tienda** (`FB_API_KEY`, `FB_STORE_EMAIL`, `FB_STORE_PASSWORD` en Netlify) y lee `config/stock` + `config/pedidos` en vivo.
+- `/api/stock` devuelve stock disponible (descontadas las reservas vigentes, aunque el CRM esté cerrado), modelos y `web` = precios de packs y envíos de la pestaña **Precios web** del CRM. `catalog.js → applyWeb()` los aplica; los valores escritos en `catalog.js` son solo respaldo. Textos con precio = plantillas `{u} {p2} {p4} {envio}` (`Z.tx`).
+- `/api/create-order` agrega el pedido al **tablero del CRM como "Nuevo"** con el stock **reservado 2 horas** (`reservaHasta`). Pago por transferencia: el cliente manda el comprobante por WhatsApp y en el CRM se pasa a "En preparación" a mano. Si vence, el stock vuelve solo.
+- **No se usa más**: Google Sheets (`apps-script/`, `L.sheets`) ni Mercado Pago automático (`mp-webhook.js`), quedan en el repo sin uso.
+- Variables de Netlify hoy: `SITE_URL`, `FB_API_KEY`, `FB_STORE_EMAIL`, `FB_STORE_PASSWORD`.

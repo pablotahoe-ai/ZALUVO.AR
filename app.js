@@ -16,9 +16,10 @@
   // STOCK CRM: pide el stock disponible que publica el CRM (/api/stock). Si falla, queda todo "sin stock".
   // PRUEBA LOCAL (archivo abierto con doble clic): no existe /api/stock, así que se lee directo el documento público del CRM
   // (el mismo que lee el servidor en netlify/functions/stock.js). 1 lectura por apertura. Online no se usa.
-  function fetchStock() {
+  var HOLD_HOURS = 2; // horas que el CRM reserva el stock de un pedido nuevo
+  function fetchStock(fresh) {
     if (!window.fetch) return Promise.reject();
-    if (location.protocol !== 'file:') return fetch('/api/stock', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+    if (location.protocol !== 'file:') return fetch('/api/stock' + (fresh ? '?t=' + Date.now() : ''), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
     // En local el exhibidor 3D no puede leer fotos sueltas del disco: se cargan las miniaturas embebidas (assets/img-data-crm.js).
     var thumbs = new Promise(function (res) {
       var sc = document.createElement('script'); sc.src = 'assets/img-data-crm.js'; sc.onload = sc.onerror = function () { res(); };
@@ -32,17 +33,29 @@
       var f = doc.fields || {}, m = fields(f.m), p = fields(f.p), stock = {}, products = {};
       Object.keys(m).forEach(function (k) { stock[k] = num(m[k]); });
       Object.keys(p).forEach(function (k) { var x = fields(p[k]); products[k] = { n: str(x.n), c: str(x.c) }; if (x.f) products[k].f = str(x.f); });
-      return { ok: true, stock: stock, products: products, ts: Date.now() };
+      function dec(v) { // valor de Firestore → JSON
+        if (!v || typeof v !== 'object') return null;
+        if ('integerValue' in v) return Number(v.integerValue);
+        if ('doubleValue' in v) return Number(v.doubleValue);
+        if ('stringValue' in v) return String(v.stringValue);
+        if ('booleanValue' in v) return !!v.booleanValue;
+        if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(dec);
+        if ('mapValue' in v) { var o = {}, mf = (v.mapValue && v.mapValue.fields) || {}; Object.keys(mf).forEach(function (k) { o[k] = dec(mf[k]); }); return o; }
+        return null;
+      }
+      return { ok: true, stock: stock, products: products, web: dec(f.w), ts: Date.now() };
     });
   }
-  var stockReady = fetchStock().then(function (j) {
+  function applyCrm(j) {
     if (!(j && j.ok)) return;
-    Z.loadCrm(j); // modelos y stock del CRM (si el CRM todavía no publicó modelos, queda el catálogo de respaldo en gris)
+    Z.loadCrm(j); // modelos, stock, precios y envíos del CRM (si el CRM todavía no publicó modelos, queda el catálogo de respaldo en gris)
     refreshP();
     cart = sanitize(store.get(K.cart, [])); // el carrito guardado se revisa contra los modelos y el stock reales
     try { renderCart(); } catch (e) {}
     try { document.dispatchEvent(new Event('zaluvo-stock')); } catch (e) {}
-  }).catch(function () {});
+  }
+  var stockReady = fetchStock().then(applyCrm).catch(function () {});
+  function refreshStock() { fetchStock(true).then(applyCrm).catch(function () {}); } // después de un pedido: stock con la reserva ya descontada
   var C = Z.CATALOG;
   var IMG = window.ZALUVO_IMG || {};
   // En la tienda cada COLECCIÓN es una puerta / un pasillo.
@@ -158,6 +171,7 @@
       var p = i && Z.findProduct(String(i.id));
       var q = Math.floor(Number(i && i.qty));
       if (!p || !Z.inStock(p) || !(q > 0)) return;
+      if (p.qty != null) q = Math.min(q, p.qty); // nunca más de lo que hay disponible en el CRM
       var c = Z.findColor(p, i.color) || Z.colorsOf(p)[0];
       var k = p.id + '|' + c.id;
       var ex = out.filter(function (o) { return keyOf(o) === k; })[0];
@@ -175,13 +189,14 @@
     var c = Z.findColor(p, color); if (!c) return;
     var k = id + '|' + c.id;
     var ex = cart.filter(function (i) { return keyOf(i) === k; })[0];
-    if (ex) ex.qty = Math.min(ex.qty + qty, C.limits.maxQtyPerItem);
-    else cart.push({ id: id, color: c.id, qty: Math.min(qty, C.limits.maxQtyPerItem) });
+    var top = Math.min(C.limits.maxQtyPerItem, p.qty == null ? Infinity : p.qty); // nunca más de lo que hay disponible en el CRM
+    if (ex) ex.qty = Math.min(ex.qty + qty, top);
+    else cart.push({ id: id, color: c.id, qty: Math.min(qty, top) });
     saveCart(); renderCart();
     var pill = $('#cartPill'); pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
   }
   function setQty(k, q) {
-    cart = cart.map(function (i) { return keyOf(i) === k ? { id: i.id, color: i.color, qty: Math.min(q, C.limits.maxQtyPerItem) } : i; })
+    cart = cart.map(function (i) { var p = Z.findProduct(i.id), top = Math.min(C.limits.maxQtyPerItem, !p || p.qty == null ? Infinity : p.qty); return keyOf(i) === k ? { id: i.id, color: i.color, qty: Math.min(q, top) } : i; })
       .filter(function (i) { return i.qty > 0; });
     saveCart(); renderCart();
   }
@@ -275,9 +290,9 @@
       if (s.title === 'ZALUVO') title.appendChild(el('img', { class: 'hero-logo', src: 'assets/brand/logotipo-white.png', alt: 'ZALUVO' }));
       else lines.forEach(function (l, j) { if (j) title.appendChild(el('br')); title.appendChild(document.createTextNode(l)); });
       var sub = el('p', { class: 'hero-sub anim' });
-      var parts = String(s.sub).split('. ');
+      var subTxt = Z.tx(s.sub), parts = subTxt.split('. ');
       if (parts.length === 2) { sub.appendChild(document.createTextNode(parts[0] + '. ')); sub.appendChild(el('b', { text: parts[1] })); }
-      else sub.textContent = s.sub;
+      else sub.textContent = subTxt;
       append(copy, [
         el('p', { class: 'eyebrow anim', text: s.kicker }),
         title, sub,
@@ -337,8 +352,8 @@
       var c = el('div', { class: 'pcard' + (pr.hot ? ' hot' : ''), 'aria-hidden': 'true' },
         el('div', { class: 'pc-in' },
           el('span', { class: 'tag', text: pr.tag }),
-          el('h3', { text: pr.title }),
-          el('p', { text: pr.text }),
+          el('h3', { text: Z.tx(pr.title), 'data-tx': pr.title }),
+          el('p', { text: Z.tx(pr.text), 'data-tx': pr.text }),
           el('img', { class: 'pc-logo', src: 'assets/brand/logotipo-white.png', alt: '' })),
         pr.image ? el('img', { class: 'pc-img', src: pr.image, alt: '' }) : null,
         el('span', { class: 'pc-num', text: pad(i + 1) }));
@@ -375,10 +390,19 @@
     });
     ['pointerup', 'pointercancel'].forEach(function (ev) { dial.addEventListener(ev, function () { dy = null; layout(); }); });
     layout(); restart();
-    var phrase = ['No inventamos productos', 'Los hacemos deseables', '1 lente ' + fmt(C.unitPrice)].concat((C.packs || []).map(function (k) { return k.units + ' por ' + fmt(k.price); })).concat(['Envío gratis desde ' + C.shipping.freeFromUnits + ' lentes', 'Onda · Precio · Volumen']);
-    var mq = $('#mq'); mq.textContent = '';
+    fillMarquee();
+  }
+  // Cinta de frases con los precios vigentes (se vuelve a armar cuando llegan los precios del CRM)
+  function fillMarquee() {
+    var phrase = ['No inventamos productos', 'Los hacemos deseables', '1 lente ' + fmt(C.unitPrice)].concat((C.packs || []).map(function (k) { return k.units + ' por ' + fmt(k.price); })).concat([C.shipping.freeFromUnits ? 'Envío gratis desde ' + C.shipping.freeFromUnits + ' lentes' : 'Envíos a todo el país', 'Onda · Precio · Volumen']);
+    var mq = $('#mq'); if (!mq) return; mq.textContent = '';
     for (var r = 0; r < 4; r++) phrase.forEach(function (w) { append(mq, [w, el('i', { text: '✦' })]); });
   }
+  // Llegaron stock y precios del CRM: se actualizan los textos que muestran precios
+  document.addEventListener('zaluvo-stock', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tx]'), function (n) { n.textContent = Z.tx(n.getAttribute('data-tx')); });
+    try { fillMarquee(); } catch (e) {}
+  });
 
 
   /* ================= 02 · TIENDA 3D: hall de puertas + pasillos ================= */
@@ -2349,8 +2373,8 @@
       el('div', { class: 'r tot' }, el('span', { text: 'Total' }), el('span', { class: 'money', text: fmt(c ? c.total : 0) })),
       nudge,
       el('button', { class: 'btn btn-accent', disabled: !cart.length, onclick: function () { Checkout.open(); } }, 'Checkout', icon('i-arrow')),
-      el('p', { class: 'note', text: 'Sin cuentas ni contraseñas. Pagás con Mercado Pago o transferencia.' }),
-      el('div', { class: 'pays' }, el('span', { text: 'Mercado Pago' }), el('span', { text: 'Transferencia' }))
+      el('p', { class: 'note', text: 'Sin cuentas ni contraseñas. Pagás por transferencia y reservamos tus lentes ' + HOLD_HOURS + ' horas.' }),
+      el('div', { class: 'pays' }, el('span', { text: 'Transferencia' }))
     ]);
 
     renderLastOrder();
@@ -2401,7 +2425,7 @@
   /* ================= CHECKOUT ================= */
   var Checkout = (function () {
     var modal = $('#modal'), sheet = $('#sheet');
-    var st = { method: 'ship', pay: 'mp', busy: false, calc: null };
+    var st = { method: 'ship', pay: 'transfer', busy: false, calc: null };
     var cust = Object.assign({ name: '', email: '', phone: '', dni: '', province: 'Buenos Aires', city: '', cp: '', address: '', notes: '' }, store.get(K.cust, {}) || {});
     var remember = !!store.get(K.cust, null) || true;
     if (store.get('zaluvo.method', null) === 'pickup') st.method = 'pickup';
@@ -2530,8 +2554,8 @@
         'Checkout · ' + fmt(c.total), icon('i-arrow'));
       append(sheet, [rs,
         el('div', { class: 'paysel', role: 'radiogroup', 'aria-label': 'Medio de pago' },
-          payBtn('mp', 'MP', '', 'Mercado Pago', 'Tarjeta, débito, dinero en cuenta. Te llevamos a Mercado Pago.'),
           payBtn('transfer', '$', 'tr', 'Transferencia', 'Te damos alias, ' + ((C.store.transfer && C.store.transfer.cbuLabel) || 'CBU') + ' y un código de pedido.')),
+        el('p', { class: 'hold-note' }, icon('i-clock'), 'Al confirmar reservamos tus lentes por ' + HOLD_HOURS + ' horas. En ese tiempo transferís y nos mandás el comprobante por WhatsApp.'),
         el('div', { class: 'acts' },
           el('button', { class: 'linkbtn', text: '← Cambiar datos', onclick: stepData }),
           payBtnEl)]);
@@ -2579,7 +2603,8 @@
             } else stepError('No pudimos abrir Mercado Pago.');
           } else {
             clearCart();
-            showTransfer(d.orderId, d.total, d.transfer);
+            showTransfer(d.orderId, d.total, d.transfer, false, d.holdUntil);
+            refreshStock(); // los lentes de este pedido quedaron reservados
           }
         })
         .catch(function () { st.busy = false; stepError('No hay conexión con la tienda. Probá de nuevo en un momento.'); });
@@ -2589,7 +2614,7 @@
     function demoResult() {
       var id = localOrderId(), total = st.calc.total;
       store.set(K.last, { id: id, total: total, method: st.pay, date: Date.now() });
-      if (st.pay === 'transfer') { clearCart(); showTransfer(id, total, null, true); return; }
+      if (st.pay === 'transfer') { clearCart(); showTransfer(id, total, null, true, Date.now() + HOLD_HOURS * 3600000); return; }
       frame(3, 'Modo prueba local', 'Acá se abriría Mercado Pago. En Netlify esto es real; ahora solo simulamos el resultado.');
       append(sheet, el('div', { class: 'acts' },
         el('button', { class: 'btn btn-ghost', style: 'color:var(--ink);border-color:#d8d4ca', text: 'Simular rechazo', onclick: function () { result('rechazado', id); } }),
@@ -2606,10 +2631,12 @@
     }
 
     /* --- transferencia --- */
-    function showTransfer(id, total, tr, demo) {
+    function showTransfer(id, total, tr, demo, holdUntil) {
       tr = tr || C.store.transfer;
       openModal();
-      frame(3, '¡Gracias por tu compra!', 'Tu pedido quedó reservado. Mandale el comprobante de pago a Matías por WhatsApp y lo confirmamos.');
+      var hd = holdUntil ? new Date(holdUntil) : null, hasta = hd ? pad(hd.getHours()) + ':' + pad(hd.getMinutes()) : '';
+      frame(3, '¡Gracias por tu compra!', 'Tu pedido quedó reservado por ' + HOLD_HOURS + ' horas' + (hasta ? ' (hasta las ' + hasta + ' hs)' : '') + '. Transferí y mandale el comprobante a Matías por WhatsApp: ahí lo confirmamos.');
+      sheet.appendChild(el('p', { class: 'hold-note warn' }, icon('i-clock'), 'Si en ' + HOLD_HOURS + ' horas no recibimos el comprobante, el pedido se cancela solo y los lentes vuelven a la tienda.'));
       sheet.insertBefore(el('div', { class: 'big-ok w' }, icon('i-clock')), sheet.querySelector('h2'));
       function kv(label, value, copy) {
         var b = copy ? el('button', { text: 'Copiar' }) : null;

@@ -325,8 +325,11 @@
       var card = el('article', 'mp-card' + (pr.hot ? ' hot' : ''));
       card.appendChild(el('span', 'mp-num', (i < 9 ? '0' : '') + (i + 1)));
       card.appendChild(el('span', 'mp-tag', pr.tag));
-      card.appendChild(el('h3', 'mp-title', pr.title));
-      card.appendChild(el('p', 'mp-text', pr.text));
+      var Zt = (window.ZALUVO && window.ZALUVO.tx) || function (x) { return x; }; // precios vigentes del CRM
+      var h3 = el('h3', 'mp-title', Zt(pr.title)); h3.setAttribute('data-tx', pr.title);
+      var tp = el('p', 'mp-text', Zt(pr.text)); tp.setAttribute('data-tx', pr.text);
+      card.appendChild(h3);
+      card.appendChild(tp);
       if (pr.image) {
         var im = el('img', 'mp-img'); im.src = pr.image; im.alt = ''; im.draggable = false;
         card.appendChild(im);

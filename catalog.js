@@ -42,21 +42,21 @@
     // "image" se usa como póster mientras carga el video (o solo, si no hay video).
     hero: [
       { video: 'assets/video/hero-1.mp4', image: 'assets/video/hero-1.jpg', kicker: 'Nuevos ingresos · Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
-      { video: 'assets/video/hero-2.mp4', image: 'assets/video/hero-2.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' },
+      { video: 'assets/video/hero-2.mp4', image: 'assets/video/hero-2.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' },
       // Videos verticales: van de a 2, uno al lado del otro (en celular se ve uno solo, a pantalla completa)
       { videos: ['assets/video/v-perla.mp4', 'assets/video/v-guemes.mp4'], image: 'assets/video/v-perla.jpg', kicker: 'Colecciones PERLA · GÜEMES', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
-      { videos: ['assets/video/v-alem.mp4', 'assets/video/v-atlantico.mp4'], image: 'assets/video/v-alem.jpg', kicker: 'Colecciones ALEM · ATLÁNTICO', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' },
+      { videos: ['assets/video/v-alem.mp4', 'assets/video/v-atlantico.mp4'], image: 'assets/video/v-alem.jpg', kicker: 'Colecciones ALEM · ATLÁNTICO', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' },
       { videos: ['assets/video/v-amigos.mp4', 'assets/video/v-pareja.mp4'], image: 'assets/video/v-amigos.jpg', kicker: 'Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
-      { videos: ['assets/video/v-ciclista.mp4', 'assets/video/v-lente.mp4'], image: 'assets/video/v-ciclista.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por $55.000. Mezclá modelos.', cta: 'Arrancar el recorrido' }
+      { videos: ['assets/video/v-ciclista.mp4', 'assets/video/v-lente.mp4'], image: 'assets/video/v-ciclista.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' }
     ],
 
     // PROMOCIONES (sección debajo del hero, antes de la tienda). Sirven para cualquier accesorio.
     // action: 'store' (abre las puertas) · 'door:<colección>' (entra directo a ese pasillo) · 'checkout' · 'whatsapp'
     promos: [
-      { tag: 'Pack x4', title: '4 lentes por $55.000', text: 'Mezclá modelos y categorías. El carrito arma el pack solo.', image: 'assets/products/front/D25.webp', cta: 'Armar mi pack', action: 'store', hot: true },
-      { tag: 'Pack Dúo', title: '2 lentes por $40.000', text: 'Uno para vos, otro para regalar. O para compartir.', image: 'assets/products/front/U05.webp', cta: 'Ver PERLA', action: 'door:perla' },
-      { tag: 'Envíos', title: 'Gratis desde 8 lentes', text: 'A todo el país, sea donde sea. Retiro sin cargo en Mar del Plata.', image: 'assets/products/front/D27.webp', cta: 'Ver ATLÁNTICO', action: 'door:atlantico' },
-      { tag: '1 lente', title: '$35.000 con estuche', text: 'Cada lente viene con su estuche de cartón ZALUVO.', image: 'assets/products/front/U24.webp', cta: 'Entrar a la tienda', action: 'store' }
+      { tag: 'Pack x4', title: '4 lentes por {p4}', text: 'Mezclá modelos y categorías. El carrito arma el pack solo.', image: 'assets/products/front/D25.webp', cta: 'Armar mi pack', action: 'store', hot: true },
+      { tag: 'Pack Dúo', title: '2 lentes por {p2}', text: 'Uno para vos, otro para regalar. O para compartir.', image: 'assets/products/front/U05.webp', cta: 'Ver PERLA', action: 'door:perla' },
+      { tag: 'Envíos', title: '{envio}', text: 'A todo el país, sea donde sea. Retiro sin cargo en Mar del Plata.', image: 'assets/products/front/D27.webp', cta: 'Ver ATLÁNTICO', action: 'door:atlantico' },
+      { tag: '1 lente', title: '{u} con estuche', text: 'Cada lente viene con su estuche de cartón ZALUVO.', image: 'assets/products/front/U24.webp', cta: 'Entrar a la tienda', action: 'store' }
     ],
 
     // Colores por categoría (provisorios hasta tener la lista real). Un producto puede tener "colors" propio.
@@ -182,7 +182,8 @@
     ],
 
     // PRECIOS POR PACK (se mezclan modelos y categorías). El carrito arma solo la combinación más barata.
-    // 1 lente = precio del producto (hoy $35.000, incluye estuche de cartón).
+    // OJO: estos valores son solo de RESPALDO. Los precios y los envíos reales vienen del CRM (pestaña "Precios web")
+    // y los aplica applyWeb(). Los textos usan plantillas: {u} = 1 lente, {p2} {p4} = packs, {envio} = envío gratis.
     unitPrice: 35000,
     packs: [
       { units: 4, price: 55000, name: 'Pack x4' },
@@ -267,6 +268,47 @@
     return { total: best[n] || 0, parts: list };
   }
   function packPrice(n) { return packPlan(n).total; }
+
+  /* PRECIOS Y ENVÍOS DEL CRM (pestaña "Precios web"): w = { packs:[{n,cant,precio}], gratis, retiro, zonas:[{n,cp:["7600-7609"],costo}] }.
+     El CRM manda: si viene w, pisa los valores de respaldo de este archivo. Lo usan el navegador y el servidor. */
+  function applyWeb(w) {
+    if (!w || !Array.isArray(w.packs) || !w.packs.length) return false;
+    var one = 0, packs = [];
+    w.packs.forEach(function (k) {
+      var c = Math.floor(Number(k && k.cant)), p = Math.round(Number(k && k.precio));
+      if (!(c >= 1) || !(p > 0)) return;
+      if (c === 1) one = p; else packs.push({ units: c, price: p, name: String(k.n || ('Pack x' + c)).slice(0, 30) });
+    });
+    if (!one) return false;
+    packs.sort(function (a, b) { return b.units - a.units; });
+    CATALOG.unitPrice = one; CATALOG.packs = packs;
+    BASE.concat(CATALOG.products).forEach(function (p) { p.price = one; });
+    var sh = CATALOG.shipping;
+    if (w.gratis != null) sh.freeFromUnits = Math.max(0, Math.floor(Number(w.gratis) || 0));
+    if (w.retiro != null) sh.pickup.cost = Math.max(0, Math.round(Number(w.retiro) || 0));
+    if (Array.isArray(w.zonas) && w.zonas.length) {
+      var zones = [];
+      w.zonas.forEach(function (z, i) {
+        var cp = [];
+        (Array.isArray(z && z.cp) ? z.cp : []).forEach(function (r) { var m = String(r).match(/^(\d{4})-(\d{4})$/); if (m) cp.push([Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])]); });
+        if (cp.length) zones.push({ id: 'z' + (i + 1), label: String(z.n || ('Zona ' + (i + 1))).slice(0, 40), cost: Math.max(0, Math.round(Number(z.costo) || 0)), cp: cp });
+      });
+      if (zones.length) sh.zones = zones;
+    }
+    CATALOG.pricesFromCrm = true;
+    return true;
+  }
+  // Completa las plantillas de los textos con los precios vigentes: {u} {p2} {p4} {gratis} {envio}
+  function tx(s) {
+    var fm = function (v) { return '$' + Math.round(v).toLocaleString('es-AR'); };
+    return String(s == null ? '' : s).replace(/\{(u|gratis|envio|p(\d+))\}/g, function (m, k, n) {
+      var f = CATALOG.shipping.freeFromUnits;
+      if (k === 'u') return fm(CATALOG.unitPrice);
+      if (k === 'gratis') return String(f || '');
+      if (k === 'envio') return f ? 'Gratis desde ' + f + ' lentes' : 'A todo el país';
+      return fm(packPrice(Number(n)));
+    });
+  }
 
   // Sugerencia para llevar más: "Sumá 1 y llevás 2 por $40.000", o envío gratis.
   function nextDeal(n) {
@@ -388,6 +430,7 @@
   function normName(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
   function loadCrm(pub) {
     pub = pub || {};
+    applyWeb(pub.web); // precios y envíos del CRM, antes de armar los productos
     var units = pub.stock || {}, info = pub.products || {}, codes = Object.keys(info);
     if (!codes.length) { CATALOG.products = BASE; CATALOG.fromCrm = false; applyStock(units); return false; }
     var colBy = {}, used = {}, firstOf = {}, list = [];
@@ -440,6 +483,8 @@
     inStock: inStock,
     applyStock: applyStock,
     loadCrm: loadCrm,
+    applyWeb: applyWeb,
+    tx: tx,
     findProduct: findProduct,
     colorsOf: colorsOf,
     variantsOf: variantsOf,

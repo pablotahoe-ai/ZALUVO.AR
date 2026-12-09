@@ -1,16 +1,22 @@
 'use strict';
 /*
  * POST /api/create-order
- * Crea el pedido: valida TODO, recalcula precios con catalog.js (el navegador no decide el precio),
- * lo registra en la Google Sheet y devuelve:
- *   - Mercado Pago → { orderId, total, redirect: init_point }
- *   - Transferencia → { orderId, total, transfer: {alias, cbu, holder, bank} }
+ * EL CRM MANDA. Esta función:
+ *   1) valida el pedido y lee el CRM en vivo (stock, reservas, precios y envíos de "Precios web")
+ *   2) recalcula el total en el servidor (nunca confía en montos del navegador)
+ *   3) agrega el pedido al TABLERO del CRM como "Nuevo", con el stock RESERVADO 2 horas (aunque el CRM esté cerrado)
+ *   4) devuelve los datos de transferencia y hasta qué hora queda reservado
+ * El pago es por transferencia: el cliente manda el comprobante por WhatsApp y en el CRM se pasa a "En preparación" a mano.
+ * Si no paga en 2 horas, la reserva vence sola y el stock vuelve a la tienda.
+ * (Mercado Pago automático queda para más adelante: netlify/functions/mp-webhook.js no se usa hoy.)
  */
+const crypto = require('crypto');
 const Z = require('../../catalog.js');
 const L = require('../../server/lib.js');
+const CRM = require('../../server/crm.js');
 const S = require('./stock.js');
 
-const PAY_METHODS = ['mp', 'transfer'];
+const PAY_METHODS = ['transfer'];
 const DELIVERY = ['ship', 'pickup'];
 
 exports.handler = async function (event) {
@@ -35,87 +41,66 @@ exports.handler = async function (event) {
     const items = (Array.isArray(body.items) ? body.items : []).map(function (i) {
       return { id: L.clean(i && i.id, 20), color: L.clean(i && i.color, 20), qty: Number(i && i.qty) };
     });
-
-    // Modelos y stock reales del CRM: si no se pueden leer, no se vende (nunca se vende lo que no sabemos si hay).
-    const pub = await S.getStock();
-    if (!pub) return L.json(503, { ok: false, error: 'No pudimos verificar el stock. Probá en un minuto.' });
-    Z.loadCrm(pub);
-
-    let calc;
-    try { calc = Z.computeOrder(items, { method: method, cp: customer.cp }); }
-    catch (e) { throw L.bad(e.message); }
-
-    // Si el navegador mostró otro total (precios viejos en caché), avisamos en vez de cobrar distinto.
-    if (body.expectedTotal != null && Number(body.expectedTotal) !== calc.total) {
-      return L.json(409, { ok: false, error: 'Los precios se actualizaron. Revisá el total.', total: calc.total, calc: calc });
-    }
-
     const clientRequestId = L.clean(body.clientRequestId, 64).replace(/[^\w-]/g, '');
-    const order = {
-      orderId: L.newOrderId(),
-      clientRequestId: clientRequestId,
-      createdAt: new Date().toISOString(),
-      payment: pay,
-      delivery: method,
-      zone: calc.zone ? calc.zone.label : '',
-      customer: customer,
-      lines: calc.lines,
-      units: calc.units,
-      subtotal: calc.subtotal,
-      discountPct: calc.discountPct,
-      discount: calc.discount,
-      shipping: calc.shipping,
-      total: calc.total
-    };
 
-    // 1) Registrar en la planilla (si ya existía por doble clic, devuelve el mismo pedido).
-    const saved = await L.sheets('create', order);
-    order.orderId = saved.orderId || order.orderId;
+    if (!CRM.configured()) { console.error('Falta el usuario tienda (FB_API_KEY / FB_STORE_EMAIL / FB_STORE_PASSWORD)'); return L.json(503, { ok: false, error: 'La tienda está en configuración. Escribinos por WhatsApp.' }); }
 
-    // 2) Medio de pago
-    if (pay === 'transfer') {
-      return L.json(200, { ok: true, orderId: order.orderId, total: order.total, transfer: Z.CATALOG.store.transfer });
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // CRM en vivo: si no se puede leer, no se vende (nunca se vende lo que no sabemos si hay).
+      let st;
+      try { st = await CRM.readCrm(); }
+      catch (e) { console.error('CRM', e && e.message); return L.json(503, { ok: false, error: 'No pudimos verificar el stock. Probá en un minuto.' }); }
+      Z.loadCrm({ stock: st.stock, products: st.products, web: st.web });
+
+      // Doble clic / reintento: mismo pedido.
+      if (clientRequestId) {
+        const dup = st.lista.filter(function (p) { return p && p.reqId === clientRequestId; })[0];
+        if (dup) return L.json(200, { ok: true, orderId: dup.pedidoWeb || dup.id, total: dup.monto, transfer: Z.CATALOG.store.transfer, holdUntil: dup.reservaHasta || null, holdHours: CRM.HOLD_HOURS, duplicate: true });
+      }
+
+      let calc;
+      try { calc = Z.computeOrder(items, { method: method, cp: customer.cp }); }
+      catch (e) { throw L.bad(e.message); }
+
+      // Stock real por artículo (descontadas las reservas vigentes).
+      const lines = [];
+      for (let k = 0; k < calc.lines.length; k++) {
+        const l = calc.lines[k], it = st.byCode[l.code], disp = st.stock[l.code] || 0;
+        if (!it) throw L.bad('Producto inexistente');
+        if (disp < l.qty) return L.json(409, { ok: false, error: disp > 0 ? 'De ' + l.name + ' ' + l.colorName + ' quedan ' + disp + '. Ajustá la cantidad.' : l.name + ' ' + l.colorName + ' se quedó sin stock.', stock: true });
+        lines.push({ id: it.id, n: it.n, c: it.c, cod: it.cod, cant: l.qty });
+      }
+
+      // Si el navegador mostró otro total (precios cambiados en el CRM), avisamos en vez de cobrar distinto.
+      if (body.expectedTotal != null && Number(body.expectedTotal) !== calc.total) {
+        return L.json(409, { ok: false, error: 'Los precios se actualizaron. Revisá el total.', total: calc.total, calc: calc });
+      }
+
+      const now = Date.now(), orderId = L.newOrderId();
+      const digits = customer.phone.replace(/\D/g, ''), cliId = 'web_' + digits;
+      const np = {
+        id: 'w' + crypto.randomBytes(5).toString('hex'),
+        web: true, pedidoWeb: orderId, reqId: clientRequestId || null,
+        cli: cliId, nombre: customer.name, wsp: customer.phone, email: customer.email,
+        pack: 'Web · ' + calc.units + (calc.units === 1 ? ' lente' : ' lentes'), cant: calc.units,
+        items: lines, monto: calc.total, medio: 'Transferencia',
+        estado: 'nuevo', creado: now, reservaHasta: now + CRM.HOLD_HOURS * 3600000, desc: false,
+        detalle: { subtotal: calc.subtotal, descuento: calc.discount, envio: calc.shipping || 0 },
+        entrega: {
+          tipo: method === 'pickup' ? 'Retiro' : 'Envío', zona: calc.zone ? calc.zone.label : '',
+          provincia: customer.province, ciudad: customer.city, cp: customer.cp, direccion: customer.address, dni: customer.dni, notas: customer.notes
+        },
+        hist: [{ ts: now, q: 'Web', t: 'Pedido ' + orderId + ' creado en la web (reserva de ' + CRM.HOLD_HOURS + ' h)' }]
+      };
+
+      try { await CRM.appendPedido(np, st); }
+      catch (e) { if (e && e.code === 'RETRY') continue; throw e; } // entró otro pedido al mismo tiempo: releer y verificar de nuevo
+
+      S.bust();
+      await CRM.ensureCliente(cliId, customer);
+      return L.json(200, { ok: true, orderId: orderId, total: calc.total, transfer: Z.CATALOG.store.transfer, holdUntil: np.reservaHasta, holdHours: CRM.HOLD_HOURS });
     }
-
-    const site = L.siteUrl();
-    const pref = {
-      items: [{
-        id: order.orderId,
-        title: 'ZALUVO · Pedido ' + order.orderId + ' (' + order.units + (order.units === 1 ? ' producto)' : ' productos)'),
-        quantity: 1,
-        currency_id: 'ARS',
-        unit_price: order.total
-      }],
-      payer: { name: customer.name, email: customer.email },
-      external_reference: order.orderId,
-      notification_url: site + '/.netlify/functions/mp-webhook',
-      back_urls: {
-        success: site + '/?pedido=' + order.orderId + '&estado=aprobado',
-        pending: site + '/?pedido=' + order.orderId + '&estado=pendiente',
-        failure: site + '/?pedido=' + order.orderId + '&estado=rechazado'
-      },
-      auto_return: 'approved',
-      statement_descriptor: 'ZALUVO',
-      binary_mode: false,
-      expires: true,
-      expiration_date_to: new Date(Date.now() + 48 * 3600 * 1000).toISOString()
-    };
-
-    const res = await L.fetchWithTimeout('https://api.mercadopago.com/checkout/preferences', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + L.env('MP_ACCESS_TOKEN', true),
-        'Content-Type': 'application/json',
-        'X-Idempotency-Key': order.orderId
-      },
-      body: JSON.stringify(pref)
-    }, 10000);
-    const data = await res.json().catch(function () { return {}; });
-    if (!res.ok || !data.init_point) {
-      console.error('MP preference error', res.status, data && data.message);
-      return L.json(502, { ok: false, error: 'Mercado Pago no respondió. Probá de nuevo o elegí transferencia.', orderId: order.orderId });
-    }
-    return L.json(200, { ok: true, orderId: order.orderId, total: order.total, redirect: data.init_point });
+    return L.json(503, { ok: false, error: 'Hay muchos pedidos en este momento. Probá de nuevo.' });
 
   } catch (e) {
     if (e.code === 'INPUT') return L.json(400, { ok: false, error: e.message });
