@@ -27,12 +27,13 @@
       whatsappGreeting: 'Hola ZALUVO! Quiero hacer una consulta.',
       instagram: '',
       email: '',
-      // Datos públicos de transferencia (se muestran al cliente). TODO(Pablo): completar.
+      // Datos públicos de transferencia (se muestran al cliente). Cuenta de Mercado Pago de Matías.
       transfer: {
-        alias: 'ZALUVO.TIENDA',
-        cbu: '0000000000000000000000',
-        holder: 'ZALUVO',
-        bank: 'Completar banco'
+        alias: 'zaluvo.arg',
+        cbu: '0000003100049309480979',
+        cbuLabel: 'CVU',
+        holder: 'Matias Miguel Dopazo',
+        bank: 'Mercado Pago'
       }
     },
 
@@ -230,7 +231,15 @@
   }
 
   function colorsOf(p) {
+    // Artículo del CRM: cada artículo ES un color (ej. "Costera 07" + "Amarillo"). El id 'foto' se mantiene para no romper carritos guardados.
+    if (p && p.colorName) return [{ id: 'foto', name: p.colorName, hex: p.hex || '' }];
     return (p && (p.colors || CATALOG.defaultColors[p.category])) || [{ id: 'foto', name: 'Como en la foto', hex: '' }];
+  }
+  // Variantes de un modelo: los artículos del CRM con el mismo código de proveedor en la misma colección (uno por color).
+  function variantsOf(p) {
+    if (!p) return [];
+    if (!p.mkey) return [p];
+    return CATALOG.products.filter(function (x) { return x.mkey === p.mkey; });
   }
   function findColor(p, id) {
     var list = colorsOf(p);
@@ -372,6 +381,10 @@
      de respaldo todo "sin stock". Lo usan la web y el servidor (create-order) para validar cada pedido. */
   var BASE = CATALOG.products.slice();
   var NO_PHOTO = 'assets/products/sin-foto.webp';
+  // Colores reales (el color sale del código del proveedor: "Y2396SD AMARILLO"). Sin hex = la muestra usa la foto.
+  var COLOR_HEX = { NEGRO: '#16181d', BLANCO: '#f2f2ee', AMARILLO: '#f2c21a', NARANJA: '#ff7a2c', CELESTE: '#5db7f0', AZUL: '#2f6bff',
+    ROSA: '#f08ab5', VIOLETA: '#8a5ad6', VERDE: '#3fa66b', ROJO: '#d8362f', GRIS: '#8b9099', MARRON: '#7a4a25', CAREY: '#8a5a2b', TRANSPARENTE: '#dfe7ee' };
+  function titleCase(s) { return String(s || '').toLowerCase().replace(/(^|\s)\S/g, function (m) { return m.toUpperCase(); }); }
   function normName(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim(); }
   function loadCrm(pub) {
     pub = pub || {};
@@ -389,16 +402,34 @@
       while (used[id]) id = id.slice(0, 16) + '-' + (k++);
       used[id] = 1;
       var n = Number(units[code]);
+      // MODELO + COLOR: "Y2396SD AMARILLO" → código base Y2396SD, color Amarillo. "Costera 07 Amarillo" → modelo "Costera 07".
+      var parts = String(code).trim().split(/\s+/), base = parts[0], colorRaw = parts.slice(1).join(' ');
+      var full = String(it.n || code).slice(0, 40), model = full;
+      if (colorRaw && normName(full).slice(-colorRaw.length - 1) === ' ' + normName(colorRaw)) model = full.slice(0, full.length - colorRaw.length).trim();
       list.push({
-        id: id, code: String(code), name: String(it.n || code).slice(0, 40), category: dep ? 'deportivos' : 'urbanos', collection: col.id,
+        id: id, code: String(code), name: model || full, fullName: full, base: base, mkey: col.id + '|' + base,
+        colorName: colorRaw ? titleCase(colorRaw) : 'Único', hex: COLOR_HEX[normName(colorRaw)] || '', category: dep ? 'deportivos' : 'urbanos', collection: col.id,
         desc: 'Lentes de sol · ' + (col.segment || col.tag || col.name), price: CATALOG.unitPrice, stock: true,
-        featured: !firstOf[col.id], qty: isFinite(n) && n > 0 ? Math.floor(n) : 0,
+        featured: false, qty: isFinite(n) && n > 0 ? Math.floor(n) : 0,
         image: crmKey ? 'assets/products/crm/' + crmKey + '_front.webp' : key ? 'assets/products/front/' + key + '.webp' : NO_PHOTO,
         side: crmKey ? 'assets/products/crm/' + crmKey + '_side.webp' : key ? 'assets/products/side/' + key + '.webp' : NO_PHOTO,
         group: crmKey ? 'assets/products/crm/' + crmKey + '_front.webp' : key ? 'assets/products/group/' + key + '.webp' : NO_PHOTO,
         color: dep ? '#64afee' : '#c8a27a'
       });
-      firstOf[col.id] = 1;
+    });
+    // Un REPRESENTANTE por modelo (rep): el primer color con stock. Exhibidores y estantes muestran solo los rep;
+    // los demás colores se eligen dentro del producto. El destacado de cada colección es su primer modelo.
+    // orden de vidriera: por colección (en el orden de la web) y dentro de cada una por nombre de modelo (Costera 01, 02, …)
+    var colIdx = {}; (CATALOG.collections || []).forEach(function (c, i) { colIdx[c.id] = i; });
+    list.sort(function (a, b) {
+      return (colIdx[a.collection] - colIdx[b.collection]) || a.name.localeCompare(b.name, 'es', { numeric: true }) || a.code.localeCompare(b.code);
+    });
+    var groups = {}, order = [];
+    list.forEach(function (p) { if (!groups[p.mkey]) { groups[p.mkey] = []; order.push(p.mkey); } groups[p.mkey].push(p); });
+    order.forEach(function (k) {
+      var g = groups[k], rep = g.filter(function (p) { return p.qty > 0; })[0] || g[0];
+      g.forEach(function (p) { p.rep = p === rep; p.nColors = g.length; });
+      if (!firstOf[rep.collection]) { rep.featured = true; firstOf[rep.collection] = 1; }
     });
     CATALOG.products = list; CATALOG.fromCrm = true;
     return true;
@@ -411,6 +442,7 @@
     loadCrm: loadCrm,
     findProduct: findProduct,
     colorsOf: colorsOf,
+    variantsOf: variantsOf,
     findColor: findColor,
     computeOrder: computeOrder,
     shippingZone: shippingZone,

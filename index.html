@@ -335,6 +335,47 @@ html.zl-locked{overflow:hidden}
 .pv-colors button:hover{transform:scale(1.06)}
 .pv-colors button.on{border-color:var(--cream)}
 .pv-colors button i{display:block;width:100%;height:100%;border-radius:50%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.pv-colors button.out i{opacity:.32;filter:grayscale(.6)}
+.pv-colors button.out{position:relative}
+.pv-colors button.out::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:rgba(255,255,255,.75);transform:rotate(-45deg);border-radius:2px}
+/* GRILLA "VER TODOS" (app.js → GX): todos los modelos de una colección en grande */
+html.gx-lock{overflow:hidden}
+body:has(#pv.open) .gx-top,body:has(#pv.open) .gx-body{visibility:hidden}
+html.m.gx-lock .wa{display:none}
+.gx{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:rgba(4,6,12,.82);backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);opacity:0;visibility:hidden;transition:opacity .3s var(--ease),visibility 0s .3s}
+.gx.open{opacity:1;visibility:visible;transition:opacity .35s var(--ease)}
+.gx-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 32px 14px;width:min(1300px,100%);margin:0 auto}
+.gx-top h2{font-size:clamp(20px,2.4vw,34px);font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.gx-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 32px 48px;width:min(1300px,100%);margin:0 auto}
+.gx-sub{margin:22px 0 12px;font-size:13px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;display:flex;gap:8px;align-items:baseline}
+.gx-sub b{color:var(--accent)}
+.gx-sub span{margin-left:auto;color:var(--muted);font-weight:600;font-size:11px}
+.gx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.gx-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#fbfaf7,#e4e7ee);color:#12151c;box-shadow:0 14px 34px rgba(0,0,0,.35);transition:transform .25s var(--ease),box-shadow .25s}
+.gx-card:hover,.gx-card:focus-visible{transform:translateY(-4px);box-shadow:0 22px 44px rgba(0,0,0,.45)}
+.gx-ph{display:block;aspect-ratio:16/10;padding:16px 14px 6px}
+.gx-ph img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 10px rgba(20,30,50,.28))}
+.gx-card b{padding:0 16px;font-size:15px;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.gx-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px 16px}
+.gx-meta em{font-style:normal;font-weight:800;font-size:14px;color:#d9531c;white-space:nowrap}
+.gx-dots{display:flex;gap:6px;flex-wrap:wrap}
+.gx-dots i{width:18px;height:18px;border-radius:50%;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.gx-dots i.out{opacity:.3}
+.gx-card.oos .gx-ph img{filter:grayscale(1) opacity(.6)}
+.gx-card.oos .gx-meta em{color:#8a8a8a}
+.sala-all{position:absolute;z-index:4;left:clamp(16px,2.4vw,40px);top:138px;height:42px;padding:0 20px;border-radius:999px;background:#ff6a2b;border:1px solid #ff6a2b;color:#fff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 10px 26px rgba(255,106,43,.35);transition:transform .25s var(--ease)}
+.sala-all:hover{transform:translateY(-2px)}
+@media (max-width:640px){
+.gx-top{padding:16px 16px 10px}
+.gx-body{padding:4px 12px 40px}
+.gx-grid{grid-template-columns:1fr 1fr;gap:10px}
+.gx-card{border-radius:14px}
+.gx-ph{padding:12px 8px 2px;aspect-ratio:16/10}
+.gx-card b{padding:0 10px;font-size:12.5px}
+.gx-meta{padding:6px 10px 12px;flex-direction:column;align-items:flex-start;gap:6px}
+.gx-meta em{font-size:13px}
+.gx-dots i{width:16px;height:16px}
+}
 .pv-buy{display:flex;gap:12px;align-items:center;margin-top:26px}
 .pv-buy .step{display:flex;align-items:center;gap:4px;height:58px;padding:0 8px;border-radius:999px;border:1px solid var(--line)}
 .pv-buy .step button{width:40px;height:40px;border-radius:50%;font-size:20px;font-weight:700}
@@ -644,7 +685,7 @@ html.zl-locked{overflow:hidden}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.3 · 08/12/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.5 · 09/12/2026</p>
   </div>
 </footer>
 

@@ -14,7 +14,28 @@
   var Z = window.ZALUVO;
   Z.applyStock({}); // STOCK: arranca todo fuera de stock hasta que el CRM informe (ver stockReady)
   // STOCK CRM: pide el stock disponible que publica el CRM (/api/stock). Si falla, queda todo "sin stock".
-  var stockReady = (window.fetch ? fetch('/api/stock', { cache: 'no-store' }) : Promise.reject()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  // PRUEBA LOCAL (archivo abierto con doble clic): no existe /api/stock, así que se lee directo el documento público del CRM
+  // (el mismo que lee el servidor en netlify/functions/stock.js). 1 lectura por apertura. Online no se usa.
+  function fetchStock() {
+    if (!window.fetch) return Promise.reject();
+    if (location.protocol !== 'file:') return fetch('/api/stock', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+    // En local el exhibidor 3D no puede leer fotos sueltas del disco: se cargan las miniaturas embebidas (assets/img-data-crm.js).
+    var thumbs = new Promise(function (res) {
+      var sc = document.createElement('script'); sc.src = 'assets/img-data-crm.js'; sc.onload = sc.onerror = function () { res(); };
+      document.head.appendChild(sc);
+    });
+    return thumbs.then(function () { return fetch('https://firestore.googleapis.com/v1/projects/zaluvo/databases/(default)/documents/stock_publico/estado'); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (doc) {
+      if (!doc) return null;
+      function fields(v) { return (v && v.mapValue && v.mapValue.fields) || {}; }
+      function num(v) { v = v || {}; var n = Number(v.integerValue != null ? v.integerValue : v.doubleValue); return isFinite(n) && n > 0 ? Math.floor(n) : 0; }
+      function str(v) { return String((v && v.stringValue) || '').slice(0, 60); }
+      var f = doc.fields || {}, m = fields(f.m), p = fields(f.p), stock = {}, products = {};
+      Object.keys(m).forEach(function (k) { stock[k] = num(m[k]); });
+      Object.keys(p).forEach(function (k) { var x = fields(p[k]); products[k] = { n: str(x.n), c: str(x.c) }; if (x.f) products[k].f = str(x.f); });
+      return { ok: true, stock: stock, products: products, ts: Date.now() };
+    });
+  }
+  var stockReady = fetchStock().then(function (j) {
     if (!(j && j.ok)) return;
     Z.loadCrm(j); // modelos y stock del CRM (si el CRM todavía no publicó modelos, queda el catálogo de respaldo en gris)
     refreshP();
@@ -28,8 +49,10 @@
   // ALLC: todas las colecciones. CATS: las que tienen puerta (las que tienen parent viven dentro de la puerta de su parent).
   var ALLC = C.collections || [];
   var CATS = ALLC.filter(function (c) { return !c.parent; });
-  var P = C.products.filter(function (p) { return ALLC.some(function (c) { return c.id === p.collection; }); });
-  function refreshP() { P = C.products.filter(function (p) { return ALLC.some(function (c) { return c.id === p.collection; }); }); }
+  // P: lo que se EXHIBE (un lente por modelo: el representante). Los demás colores se eligen dentro del producto.
+  function shownP() { return C.products.filter(function (p) { return p.rep !== false && ALLC.some(function (c) { return c.id === p.collection; }); }); }
+  var P = shownP();
+  function refreshP() { P = shownP(); }
   function groupsOf(id) { return ALLC.filter(function (c) { return c.id === id || c.parent === id; }); }
   function byGroup(gid) { return P.filter(function (p) { return p.collection === gid; }); }
   var IS_FILE = location.protocol === 'file:';
@@ -169,7 +192,7 @@
   });
 
   function goCheckout() {
-    PV.close(true);
+    PV.close(true); GX.close();
     if (Store && Store.locked()) Store.release();
     jumpTo('#carrito', true); // muestra la sección 03: qué compraste, cantidades y total (el envío se calcula después)
   }
@@ -1548,6 +1571,7 @@
       var root = el('div', { class: 'sala', 'aria-label': 'Sala ' + co.name });
       var bg = el('div', { class: 'sala-bg' }, el('img', { src: co.room, alt: '', draggable: 'false' }));
       var back = el('button', { class: 'sala-back', type: 'button', onclick: function () { salaClose(); } }, '← Puertas');
+      var allBtn = el('button', { class: 'sala-all', type: 'button', onclick: function () { GX.open(catId); } }, 'Ver todos en grande');
       var cv = el('canvas', { class: 'sx-gl', 'aria-label': 'Exhibidor de ' + co.name });
       var w3 = el('div', { class: 'sala-3d' }, cv);
       var cnt = el('b', { text: '01 / ' + pad(N) });
@@ -1561,7 +1585,7 @@
         el('div', { class: 'sc-bar' }, el('div', { class: 'sc-txt' }, cUnits, cTotal),
           el('button', { class: 'sc-go', type: 'button', onclick: function () { goCheckout(); } }, 'Checkout →')),
         el('div', { class: 'sc-basket' }, lenses, el('img', { class: 'sc-img', src: 'assets/ui/cart.webp', alt: '', draggable: 'false' })));
-      append(root, [bg, el('div', { class: 'sala-vig' }), back, w3, ctrl, ccart]);
+      append(root, [bg, el('div', { class: 'sala-vig' }), back, allBtn, w3, ctrl, ccart]);
       section.querySelector('.store-stage').appendChild(root);
       S.root = root; S.bg = bg; S.cv = cv; S.ctrl = ctrl; S.cnt = cnt;
       S.lenses = lenses; S.cUnits = cUnits; S.cTotal = cTotal;
@@ -2057,6 +2081,7 @@
       locked: function () { return locked; },
       enterAisle: enterAisle,
       mode: function () { return cur && !inHall() ? 'aisle' : 'hall'; },
+      cat: function () { return sala ? sala.cat : (cur && !inHall() ? cur.cat : null); },
       drop: function (pid, qty) { for (var q = 0; q < Math.min(qty, 6); q++) setTimeout(function () { basketAdd(pid, true); }, 250 + q * 140); },
       sync: function () { syncBasket(); salaCart(); },
       setPaused: function (b) { paused = b; if (!b) last = performance.now(); }
@@ -2130,7 +2155,13 @@
 
     function renderColors() {
       var box = $('#pvColors'); box.textContent = '';
-      Z.colorsOf(p).forEach(function (c) {
+      if (p.mkey) { // modelo del CRM: cada color es un artículo real, con su foto y su stock
+        Z.variantsOf(p).forEach(function (v) {
+          var c = Z.colorsOf(v)[0], on = v.id === p.id, ok = Z.inStock(v);
+          box.appendChild(el('button', { class: (on ? 'on' : '') + (ok ? '' : ' out'), role: 'radio', 'aria-checked': String(on), 'aria-label': c.name + (ok ? '' : ' (sin stock)'), title: c.name + (ok ? '' : ' · sin stock'),
+            onclick: function () { if (v.id !== p.id) show(v); } }, el('i', { style: colorSwatch(v, c) })));
+        });
+      } else Z.colorsOf(p).forEach(function (c) {
         box.appendChild(el('button', { class: c.id === color.id ? 'on' : '', role: 'radio', 'aria-checked': String(c.id === color.id), 'aria-label': c.name, title: c.name,
           onclick: function () { color = c; renderColors(); } }, el('i', { style: colorSwatch(p, c) })));
       });
@@ -2143,14 +2174,15 @@
     }
     function setQ(q) { qty = clamp(q, 1, C.limits.maxQtyPerItem); $('#pvQty').textContent = qty; }
 
-    function open(pid) {
-      var np = Z.findProduct(pid); if (!np) return;
-      p = np; color = Z.colorsOf(p)[0]; setQ(1); pending = 0;
+    // show: carga un artículo en la vista (al abrir, o al cambiar de color dentro del mismo modelo)
+    function show(np) {
+      p = np; color = Z.colorsOf(p)[0]; setQ(1);
       ang = angT = 0; view = 'front'; syncViews();
       fImg.src = p.image; fImg.alt = p.code + ' ' + p.name + ' de frente';
       sImg.src = p.side || p.image; sImg.alt = p.name + ' de perfil';
-      if (p.group) { gImg.src = p.group; gImg.alt = p.name + ' colores'; }
-      $('#pvViews').querySelector('[data-v="group"]').style.display = p.group ? '' : 'none';
+      var hasGroup = !!p.group && !p.mkey; // artículos del CRM: no hay foto de "colores" (los colores se eligen abajo)
+      if (hasGroup) { gImg.src = p.group; gImg.alt = p.name + ' colores'; }
+      $('#pvViews').querySelector('[data-v="group"]').style.display = hasGroup ? '' : 'none';
       $('#pvCode').textContent = p.code + '  ·  ' + catName(p.collection);
       $('#pvName').textContent = p.name;
       $('#pvDesc').textContent = p.desc;
@@ -2164,6 +2196,11 @@
       $('#pvBack').lastChild.textContent = inAisle ? 'Volver al pasillo' : 'Volver';
       $('#pvBack2').textContent = inAisle ? 'Volver al pasillo' : 'Seguir mirando';
       renderColors(); renderDeal();
+    }
+    function open(pid) {
+      var np = Z.findProduct(pid); if (!np) return;
+      pending = 0;
+      show(np);
       lastFocus = document.activeElement;
       isOpen = true;
       root.classList.add('open'); root.setAttribute('aria-hidden', 'false');
@@ -2178,7 +2215,7 @@
       root.classList.remove('open'); root.setAttribute('aria-hidden', 'true');
       document.documentElement.style.overflow = '';
       if (Store) {
-        Store.setPaused(false);
+        if (!GX.isOpen()) Store.setPaused(false);
         if (pending && !skipDrop && Store.mode() === 'aisle') Store.drop(p.id, pending);
         else if (pending) Store.sync();
       }
@@ -2208,6 +2245,61 @@
       else if (e.key === 'ArrowLeft') { view = 'front'; angT = angT <= -45 ? -90 : (angT >= 45 ? 0 : -90); syncViews(); }
       else if (e.key === 'ArrowRight') { view = 'front'; angT = angT >= 45 ? 90 : (angT <= -45 ? 0 : 90); syncViews(); }
     });
+    return { open: open, close: close, isOpen: function () { return isOpen || GX.isOpen(); } };
+  })();
+
+  /* ================= GRILLA "VER TODOS": todos los modelos de una colección, en grande ================= */
+  // Una tarjeta por modelo (foto grande, nombre, puntitos con sus colores reales). Tocar = abrir el producto.
+  var GX = (function () {
+    var root = null, body = null, title = null, isOpen = false, lastFocus = null, curId = null, only = false;
+    function build() {
+      title = el('h2', { id: 'gxTitle' });
+      body = el('div', { class: 'gx-body' });
+      root = el('div', { class: 'gx', id: 'gx', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gxTitle', 'aria-hidden': 'true' },
+        el('div', { class: 'gx-top' }, title, el('button', { class: 'pv-x', type: 'button', 'aria-label': 'Cerrar', onclick: close }, icon('i-x'))),
+        body);
+      document.body.appendChild(root);
+      document.addEventListener('keydown', function (e) { if (isOpen && e.key === 'Escape' && !$('#pv').classList.contains('open')) close(); }, true); // captura: corre antes que el Escape de la ficha (que solo cierra la ficha)
+    }
+    function card(p) {
+      var vars = Z.variantsOf(p), ok = vars.some(function (v) { return Z.inStock(v); });
+      var dots = el('div', { class: 'gx-dots' }, vars.map(function (v) {
+        return el('i', { class: Z.inStock(v) ? '' : 'out', title: Z.colorsOf(v)[0].name, style: colorSwatch(v, Z.colorsOf(v)[0]) });
+      }));
+      return el('button', { class: 'gx-card' + (ok ? '' : ' oos'), type: 'button', 'aria-label': p.name + ' · ' + (ok ? fmt(p.price) : 'sin stock'), onclick: function () { PV.open(p.id); } },
+        el('span', { class: 'gx-ph' }, el('img', { src: p.image, alt: '', loading: 'lazy', draggable: 'false' })),
+        el('b', { text: p.name }),
+        el('span', { class: 'gx-meta' }, dots, el('em', { text: ok ? fmt(p.price) : 'Sin stock' })));
+    }
+    function fill() {
+      var co = catOf(curId); if (!co) return;
+      var groups = (only ? [co] : groupsOf(curId)).map(function (g) { return { g: g, list: byGroup(g.id) }; }).filter(function (x) { return x.list.length; });
+      var n = groups.reduce(function (a, x) { return a + x.list.length; }, 0);
+      title.textContent = co.name + ' · ' + n + (n === 1 ? ' modelo' : ' modelos');
+      body.textContent = '';
+      groups.forEach(function (x) {
+        if (groups.length > 1) body.appendChild(el('p', { class: 'gx-sub' }, el('b', { text: x.g.num }), ' ' + x.g.name, el('span', { text: x.g.tag || '' })));
+        body.appendChild(el('div', { class: 'gx-grid' }, x.list.map(card)));
+      });
+    }
+    function open(catId, single) { // single: solo esa colección (celular: una cara = una colección), sin las que cuelgan de ella
+      if (!catOf(catId)) return;
+      if (!root) build();
+      curId = catId; only = !!single; fill();
+      lastFocus = document.activeElement;
+      isOpen = true; root.classList.add('open'); root.setAttribute('aria-hidden', 'false');
+      body.scrollTop = 0;
+      document.documentElement.classList.add('gx-lock');
+      if (Store) Store.setPaused(true);
+    }
+    function close() {
+      if (!isOpen) return;
+      isOpen = false; root.classList.remove('open'); root.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('gx-lock');
+      if (Store) Store.setPaused(false);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    document.addEventListener('zaluvo-stock', function () { if (isOpen) fill(); });
     return { open: open, close: close, isOpen: function () { return isOpen; } };
   })();
 
@@ -2439,7 +2531,7 @@
       append(sheet, [rs,
         el('div', { class: 'paysel', role: 'radiogroup', 'aria-label': 'Medio de pago' },
           payBtn('mp', 'MP', '', 'Mercado Pago', 'Tarjeta, débito, dinero en cuenta. Te llevamos a Mercado Pago.'),
-          payBtn('transfer', '$', 'tr', 'Transferencia', 'Te damos alias, CBU y un código de pedido.')),
+          payBtn('transfer', '$', 'tr', 'Transferencia', 'Te damos alias, ' + ((C.store.transfer && C.store.transfer.cbuLabel) || 'CBU') + ' y un código de pedido.')),
         el('div', { class: 'acts' },
           el('button', { class: 'linkbtn', text: '← Cambiar datos', onclick: stepData }),
           payBtnEl)]);
@@ -2530,7 +2622,7 @@
         kv('Pedido (poné este código en el concepto)', id, id),
         kv('Monto exacto', fmt(total), String(Math.round(total))),
         hasBank ? kv('Alias', tr.alias, tr.alias) : null,
-        hasBank ? kv('CBU', tr.cbu, tr.cbu) : null,
+        hasBank ? kv(tr.cbuLabel || 'CBU', tr.cbu, tr.cbu) : null,
         hasBank ? kv('Titular · Banco', tr.holder + ' · ' + tr.bank, null) : null,
         kv('WhatsApp de Matías (comprobante)', C.store.payWhatsappLabel || '', C.store.payWhatsappLabel || ''));
       var box = el('div', { class: 'tbox' });
@@ -2612,7 +2704,7 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ openProduct: PV.open, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
+  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ openProduct: PV.open, openGrid: function (id) { GX.open(id, true); }, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);

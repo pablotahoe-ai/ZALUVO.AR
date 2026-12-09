@@ -48,3 +48,9 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 
 ## Precios (PRECIOS POR PACK)
 1 lente $35.000 (con estuche de cartón) · Pack Dúo 2 por $40.000 · Pack x4 por $55.000. Se mezclan modelos. `catalog.js → packPlan()` arma la combinación más barata (se usa en navegador y servidor). Envío gratis a todo el país desde 8 lentes (`shipping.freeFromUnits`).
+
+## Modelos y colores (v3.5)
+- El CRM publica un artículo por color (código `Y2396SD AMARILLO`, nombre `Costera 07 Amarillo`). `catalog.js → loadCrm()` los agrupa por **modelo** (mismo código base en la misma colección): `p.name` = modelo ("Costera 07"), `p.colorName`, `p.hex`, `p.mkey`, `p.rep` (representante = primer color con stock).
+- **Exhibidores** (celular `mobile.js` y escritorio `app.js`): muestran solo los `rep` (un lente por modelo). **Ficha de producto**: el selector de color son los artículos reales del modelo (`Z.variantsOf(p)`), cada uno con su foto y stock. El carrito y el servidor siguen trabajando por artículo (id por código); el color del carrito es siempre `'foto'`.
+- **Grilla "Ver todos"** (`app.js → GX`): todos los modelos de una colección en grande. Se abre desde el botón naranja del exhibidor (celular: pie de cada cara; escritorio: "Ver todos en grande" en la sala).
+- **Prueba local** (abrir `index.html` con doble clic): el stock se lee directo del documento público del CRM (`fetchStock` en `app.js`), el pago se simula. El exhibidor 3D usa en local las miniaturas de `assets/img-data-crm.js` (generado con `python server/gen-img-crm.py`; **volver a generarlo cuando cambien las fotos de `assets/products/crm/`**). Online ese archivo no se carga.

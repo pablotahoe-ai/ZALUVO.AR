@@ -41,7 +41,7 @@
     /* ---------- datos: una cara por colección con modelos ---------- */
     var faces = [];
     (C.collections || []).forEach(function (c) {
-      var items = (C.products || []).filter(function (p) { return p.collection === c.id && p.stock !== false; });
+      var items = (C.products || []).filter(function (p) { return p.collection === c.id && p.stock !== false && p.rep !== false; }); // un lente por modelo (los colores se eligen adentro)
       if (items.length) faces.push({ col: c, items: items });
     });
     faces.sort(function (a, b) { return String(a.col.num).localeCompare(String(b.col.num)); });
@@ -118,7 +118,15 @@
         });
         grid.appendChild(b);
       });
-      var foot = el('div', 'mx-ffoot', f.items.length + (f.items.length === 1 ? ' modelo' : ' modelos'));
+      // pie de la cara: botón que abre la grilla con todos los modelos en grande
+      var foot = el('button', 'mx-ffoot', 'Ver los ' + f.items.length + ' en grande');
+      foot.type = 'button';
+      foot.addEventListener('click', function () {
+        if (moved) return;
+        if (Math.abs(norm(i * step + ang)) > 24) { rotateTo(i); return; }
+        stopAuto();
+        if (app && app.openGrid) app.openGrid(f.col.id);
+      });
       var shade = el('div', 'mx-shade');
       panel.appendChild(fh); panel.appendChild(grid); panel.appendChild(foot); panel.appendChild(shade);
       face.appendChild(panel);
@@ -151,7 +159,7 @@
       cap.style.clipPath = 'polygon(' + pts.join(',') + ')';
       cap.style.webkitClipPath = cap.style.clipPath;
       // grilla de cada cara: columnas y alto de fila según la cantidad de modelos
-      var headH = 64, footH = 30, padX = 14, areaH = H - headH - footH - 16, areaW = W - padX * 2;
+      var headH = 64, footH = 44, padX = 14, areaH = H - headH - footH - 16, areaW = W - padX * 2;
       faces.forEach(function (f, i) {
         var n = f.items.length, cols = n <= 4 ? 1 : 2, rows = Math.ceil(n / cols);
         var cw = areaW / cols;
@@ -171,7 +179,7 @@
     var downX = 0, downY = 0, lastX = 0, lastT = 0;
     var raf = 0, lastF = 0, frontIdx = -1, visible = true, idleT = 0;
 
-    function pvOpen() { var pv = $('#pv'); return !!(pv && pv.classList.contains('open')); }
+    function pvOpen() { var pv = $('#pv'), gx = $('#gx'); return !!((pv && pv.classList.contains('open')) || (gx && gx.classList.contains('open'))); }
 
     function setInfo(i) {
       var f = faces[i], c = f.col;
