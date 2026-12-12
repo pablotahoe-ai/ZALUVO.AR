@@ -49,6 +49,7 @@
   function applyCrm(j) {
     if (!(j && j.ok)) return;
     Z.loadCrm(j); // modelos, stock, precios y envíos del CRM (si el CRM todavía no publicó modelos, queda el catálogo de respaldo en gris)
+    try { if (j.web && Z.CATALOG.priced) localStorage.setItem('zlv_web', JSON.stringify(j.web)); } catch (e) {} // últimos precios del CRM, para la próxima visita
     refreshP();
     cart = sanitize(store.get(K.cart, [])); // el carrito guardado se revisa contra los modelos y el stock reales
     try { renderCart(); } catch (e) {}
@@ -61,7 +62,7 @@
   // En la tienda cada COLECCIÓN es una puerta / un pasillo.
   // ALLC: todas las colecciones. CATS: las que tienen puerta (las que tienen parent viven dentro de la puerta de su parent).
   var ALLC = C.collections || [];
-  var CATS = ALLC.filter(function (c) { return !c.parent; });
+  var CATS = ALLC.filter(function (c) { return !c.parent && !c.nodoor; });
   // P: lo que se EXHIBE (un lente por modelo: el representante). Los demás colores se eligen dentro del producto.
   function shownP() { return C.products.filter(function (p) { return p.rep !== false && ALLC.some(function (c) { return c.id === p.collection; }); }); }
   var P = shownP();
@@ -282,6 +283,14 @@
       dots.appendChild(el('button', { role: 'tab', 'aria-label': 'Publicidad ' + (k + 1), onclick: function () { show(k); } }, el('i')));
     });
 
+    // Bajada del slide: puede llevar precios ({p4}, {u}...) que vienen del CRM; se vuelve a escribir cuando llegan.
+    function fillSub(sub, tpl) {
+      sub._tpl = tpl; sub.textContent = '';
+      var subTxt = Z.tx(tpl), parts = subTxt.split('. ');
+      if (parts.length === 2) { sub.appendChild(document.createTextNode(parts[0] + '. ')); sub.appendChild(el('b', { text: parts[1] })); }
+      else sub.textContent = subTxt;
+    }
+    document.addEventListener('zaluvo-stock', function () { var sb = copy.querySelector('.hero-sub'); if (sb && sb._tpl != null) fillSub(sb, sb._tpl); });
     function renderCopy(s) {
       copy.classList.remove('in');
       copy.textContent = '';
@@ -290,9 +299,7 @@
       if (s.title === 'ZALUVO') title.appendChild(el('img', { class: 'hero-logo', src: 'assets/brand/logotipo-white.png', alt: 'ZALUVO' }));
       else lines.forEach(function (l, j) { if (j) title.appendChild(el('br')); title.appendChild(document.createTextNode(l)); });
       var sub = el('p', { class: 'hero-sub anim' });
-      var subTxt = Z.tx(s.sub), parts = subTxt.split('. ');
-      if (parts.length === 2) { sub.appendChild(document.createTextNode(parts[0] + '. ')); sub.appendChild(el('b', { text: parts[1] })); }
-      else sub.textContent = subTxt;
+      fillSub(sub, s.sub);
       append(copy, [
         el('p', { class: 'eyebrow anim', text: s.kicker }),
         title, sub,
@@ -394,7 +401,7 @@
   }
   // Cinta de frases con los precios vigentes (se vuelve a armar cuando llegan los precios del CRM)
   function fillMarquee() {
-    var phrase = ['No inventamos productos', 'Los hacemos deseables', '1 lente ' + fmt(C.unitPrice)].concat((C.packs || []).map(function (k) { return k.units + ' por ' + fmt(k.price); })).concat([C.shipping.freeFromUnits ? 'Envío gratis desde ' + C.shipping.freeFromUnits + ' lentes' : 'Envíos a todo el país', 'Onda · Precio · Volumen']);
+    var phrase = ['No inventamos productos', 'Los hacemos deseables'].concat(C.priced ? ['1 lente ' + fmt(C.unitPrice)].concat((C.packs || []).map(function (k) { return k.units + ' por ' + fmt(k.price); })) : []).concat([C.shipping.freeFromUnits ? 'Envío gratis desde ' + C.shipping.freeFromUnits + ' lentes' : 'Envíos a todo el país', 'Onda · Precio · Volumen']);
     var mq = $('#mq'); if (!mq) return; mq.textContent = '';
     for (var r = 0; r < 4; r++) phrase.forEach(function (w) { append(mq, [w, el('i', { text: '✦' })]); });
   }
@@ -416,6 +423,340 @@
           return el('button', { class: Z.inStock(p) ? '' : 'oos', onclick: function () { PV.open(p.id); } }, el('img', { src: p.image, alt: '' }), el('b', { text: p.code + ' · ' + p.name }), el('div', { text: Z.inStock(p) ? fmt(p.price) : 'Sin stock' }));
         }))]);
     });
+  }
+
+  /* ================= EXHIBIDOR 3D DE PIE (compartido: sala de PC y tienda del celular) =================
+     Todo lo que dibuja el exhibidor vive acá, una sola vez, para que PC y celular muestren exactamente lo mismo. */
+  var T = window.THREE;
+  var XK = { envMap: null, aniso: 4 }; // reflejos y nitidez: los completa quien crea el primer renderer
+  var SX_F = 6, EXH = null;
+  function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function fitText(g, txt, maxW, size, weight) {
+    var s = size; g.font = weight + ' ' + s + 'px Montserrat, sans-serif';
+    while (g.measureText(txt).width > maxW && s > 12) { s -= 2; g.font = weight + ' ' + s + 'px Montserrat, sans-serif'; }
+    return s;
+  }
+  function grayCanvas(im) { // copia en escala de grises y más apagada (modelo sin stock)
+    var c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
+    var g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    try {
+      var d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (var i = 0; i < a.length; i += 4) { var l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) * 0.7 + 30; a[i] = a[i + 1] = a[i + 2] = l; a[i + 3] *= 0.75; }
+      g.putImageData(d, 0, 0);
+    } catch (e) {}
+    return c;
+  }
+  function makeEnv(renderer) { // ambiente para los reflejos del metal
+    var pm = new T.PMREMGenerator(renderer);
+    var es = new T.Scene();
+    es.background = new T.Color(0x1a1714);
+    var mk = function (w, h, x, y, z, ry, rx, col) {
+      var m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col, side: T.DoubleSide }));
+      m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); es.add(m);
+    };
+    for (var i = -3; i <= 3; i++) mk(0.5, 10, i * 2.2, 5, 0, 0, Math.PI / 2, 0xfff1dd);
+    mk(16, 4, 0, 1.5, -8, 0, 0, 0x6b5a48); mk(16, 4, 0, 1.5, 8, Math.PI, 0, 0x4a4038);
+    mk(16, 4, -8, 1.5, 0, Math.PI / 2, 0, 0x8a8178); mk(16, 4, 8, 1.5, 0, -Math.PI / 2, 0, 0x8a8178);
+    mk(16, 16, 0, -1, 0, 0, Math.PI / 2, 0x2b2622);
+    var rt = pm.fromScene(es, 0.04);
+    pm.dispose();
+    return rt.texture;
+  }
+  // lee el .glb (sin librerías): mallas con POSITION + índices y los 3 materiales del modelo
+  function exhModel() {
+    if (EXH) return EXH;
+    var b64 = window.ZALUVO_GLB; if (!b64) return null;
+    var bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var dv = new DataView(u8.buffer), jl = dv.getUint32(12, true);
+    var J = JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + jl)));
+    var B = u8.buffer.slice(20 + jl + 8);
+    function acc(k) {
+      var a = J.accessors[k], bv = J.bufferViews[a.bufferView], o = (bv.byteOffset || 0) + (a.byteOffset || 0);
+      var n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+      var C = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType];
+      return new C(B.slice(o, o + a.count * n * C.BYTES_PER_ELEMENT));
+    }
+    var mats = (J.materials || []).map(function (m) {
+      var pb = m.pbrMetallicRoughness || {}, c = pb.baseColorFactor || [1, 1, 1, 1], name = m.name || '';
+      if (/LED/i.test(name)) return new T.MeshBasicMaterial({ color: new T.Color(1, 0.42, 0.12), toneMapped: false });
+      if (/marfil|panel/i.test(name)) return new T.MeshBasicMaterial({ color: new T.Color(0.96, 0.92, 0.86) });
+      return new T.MeshStandardMaterial({ color: new T.Color(c[0], c[1], c[2]), metalness: 0.55, roughness: 0.34, envMap: XK.envMap, envMapIntensity: 0.9 });
+    });
+    var root = new T.Group(), fondos = [];
+    J.nodes.forEach(function (n) {
+      if (n.mesh == null) return;
+      J.meshes[n.mesh].primitives.forEach(function (pr) {
+        var g = new T.BufferGeometry();
+        g.setAttribute('position', new T.BufferAttribute(acc(pr.attributes.POSITION), 3));
+        if (pr.indices != null) g.setIndex(new T.BufferAttribute(acc(pr.indices), 1));
+        g = g.toNonIndexed(); g.computeVertexNormals();
+        var m = new T.Mesh(g, mats[pr.material] || mats[0]);
+        m.name = n.name || '';
+        var k = /^(Carcasa|Marco|LED panel|Fondo) (\d)$/.exec(m.name);
+        if (k) m.userData.face = +k[2];
+        if (k && k[1] === 'Fondo') { g.computeBoundingBox(); fondos[+k[2]] = g.boundingBox.clone(); }
+        root.add(m);
+      });
+    });
+    root.rotation.x = -Math.PI / 2; // el modelo viene con Z hacia arriba
+    EXH = { root: root, fondos: fondos };
+    return EXH;
+  }
+  // textura de una cara: panel marfil iluminado, lente sobre estante de vidrio con soportes, nombre, precio y botón
+  var SXW = 512, SXH = 1478, SX_PAD = 34;
+  function sxSlots(k) { return k > 1 ? (SXH - SX_PAD * 2) / k : SXH; }
+  function sxLens(g, im, ok, cx, bottom, maxW, maxH) { // lente apoyado sobre 2 soportes (devuelve la altura usada)
+    [cx - maxW * 0.22, cx + maxW * 0.22].forEach(function (x) {
+      var sw = Math.max(16, maxW * 0.07), shh = Math.max(26, maxH * 0.3);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - sw / 2, bottom - shh, sw, shh);
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.5; g.strokeRect(x - sw / 2, bottom - shh, sw, shh);
+    });
+    if (!im) return;
+    var src = ok ? im : grayCanvas(im), iw = src.width, ih = src.height, lw = maxW, lh = lw * ih / iw;
+    if (lh > maxH) { lh = maxH; lw = lh * iw / ih; }
+    g.save(); g.shadowColor = 'rgba(60,35,15,.35)'; g.shadowBlur = 22; g.shadowOffsetY = 12;
+    g.drawImage(src, cx - lw / 2, bottom - Math.max(26, maxH * 0.3) * 0.75 - lh, lw, lh); g.restore();
+  }
+  function sxShelf(g, x, y, w) { // estante de vidrio
+    var sg = g.createLinearGradient(0, y, 0, y + 18);
+    sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.5, '#d8cfc6'); sg.addColorStop(1, '#9d938a');
+    g.save(); g.shadowColor = 'rgba(90,55,20,.3)'; g.shadowBlur = 18; g.shadowOffsetY = 10;
+    g.fillStyle = sg; g.fillRect(x, y, w, 18); g.restore();
+  }
+  // textura de una cara: 1 lente grande (con botón) o varios lentes en estantes, cada uno con su nombre debajo
+  function sxDraw(g, list, imgs) {
+    var w = SXW, h = SXH, k = list.length;
+    var bg = g.createRadialGradient(w / 2, h * 0.32, 20, w / 2, h * 0.4, h * 0.75);
+    bg.addColorStop(0, '#fffaf3'); bg.addColorStop(0.55, '#efe6db'); bg.addColorStop(1, '#d9cdbf');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    var ed = g.createLinearGradient(0, 0, w, 0); // brillo cálido de los bordes (LED)
+    ed.addColorStop(0, 'rgba(255,150,70,.35)'); ed.addColorStop(0.12, 'rgba(255,150,70,0)'); ed.addColorStop(0.88, 'rgba(255,150,70,0)'); ed.addColorStop(1, 'rgba(255,150,70,.35)');
+    g.fillStyle = ed; g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    if (!k) { // cara sin modelos
+      g.fillStyle = 'rgba(20,20,20,.18)'; g.font = '900 64px Montserrat, sans-serif'; g.fillText('ZALUVO', w / 2, h / 2);
+      return;
+    }
+    if (k === 1) {
+      var p = list[0], ok = Z.inStock(p), shY = h * 0.44;
+      sxLens(g, imgs && imgs[0], ok, w / 2, shY, w * 0.95, h * 0.2);
+      sxShelf(g, w * 0.04, shY, w * 0.92);
+      g.fillStyle = '#141414'; fitText(g, p.name, w * 0.86, 66, '900'); g.fillText(p.name, w / 2, h * 0.7);
+      g.fillStyle = ok ? '#d9531c' : '#8d8781'; g.font = '700 46px Montserrat, sans-serif'; g.fillText(ok ? fmt(p.price) : 'Sin stock', w / 2, h * 0.7 + 66);
+      var bw = w * 0.66, bh = 92, bx = (w - bw) / 2, by = h * 0.79;
+      rrect(g, bx, by, bw, bh, bh / 2); g.fillStyle = ok ? '#ff6a2b' : '#6d6660'; g.fill();
+      g.fillStyle = '#fff'; g.font = '800 34px Montserrat, sans-serif';
+      g.fillText((ok ? 'VER MODELO' : 'SIN STOCK').split('').join(String.fromCharCode(8202)), w / 2, by + bh / 2 + 12);
+      return;
+    }
+    var sh = sxSlots(k), fs = Math.max(30, Math.min(48, sh * 0.13));
+    list.forEach(function (p, i) {
+      var ok = Z.inStock(p), y0 = SX_PAD + i * sh, shY = y0 + sh * 0.56;
+      sxLens(g, imgs && imgs[i], ok, w / 2, shY, w * 0.86, sh * 0.36);
+      sxShelf(g, w * 0.05, shY, w * 0.9);
+      g.fillStyle = '#141414'; fitText(g, p.name, w * 0.88, fs, '900'); g.fillText(p.name, w / 2, shY + 18 + fs * 1.15);
+      g.fillStyle = ok ? '#d9531c' : '#8d8781'; g.font = '700 ' + Math.round(fs * 0.72) + 'px Montserrat, sans-serif';
+      g.fillText(ok ? fmt(p.price) : 'Sin stock', w / 2, shY + 18 + fs * 1.15 + fs * 0.95);
+      if (i < k - 1) { g.fillStyle = 'rgba(120,95,70,.14)'; g.fillRect(w * 0.12, y0 + sh - 1, w * 0.76, 2); }
+    });
+  }
+  function sxHead(g, w, h, co, list) {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center';
+    var t1 = co.num + ' ', t2 = co.name;
+    fitText(g, t1 + t2, w * 0.92, 92, '900');
+    var tw = g.measureText(t1 + t2).width, x0 = (w - tw) / 2;
+    g.textAlign = 'left'; g.fillStyle = '#ff6a2b'; g.fillText(t1, x0, h * 0.52);
+    g.fillStyle = '#f5f1ea'; g.fillText(t2, x0 + g.measureText(t1).width, h * 0.52);
+    g.textAlign = 'center'; g.fillStyle = '#8f8a84'; g.font = '700 44px Montserrat, sans-serif';
+    g.fillText(list.length === 1 ? list[0].code : list.length ? list.length + ' MODELOS' : '', w / 2, h * 0.86);
+  }
+  // arma la escena 3D del exhibidor sobre el canvas cv (S = estado de la sala). Devuelve false si no hay WebGL o modelo.
+  function exhSetup(S, cv, blob) {
+    var M = exhModel();
+    try { S.r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { S.r = null; }
+    if (!S.r || !M) return false;
+    if (!XK.envMap) { try { XK.envMap = makeEnv(S.r); M.root.traverse(function (m) { if (m.material && m.material.isMeshStandardMaterial) { m.material.envMap = XK.envMap; m.material.needsUpdate = true; } }); } catch (e) {} }
+    S.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    S.r.outputEncoding = T.sRGBEncoding; S.r.toneMapping = T.ACESFilmicToneMapping; S.r.toneMappingExposure = 1.05;
+    S.scene = new T.Scene();
+    S.cam = new T.PerspectiveCamera(30, 1, 0.1, 50);
+    S.scene.add(new T.HemisphereLight(0xffe6cc, 0x2a1d14, 0.75));
+    var key = new T.DirectionalLight(0xffd2a8, 1.3); key.position.set(3, 4, 5); S.scene.add(key);
+    var rim = new T.DirectionalLight(0xff9a5a, 0.7); rim.position.set(-4, 3, -2); S.scene.add(rim);
+    S.spin = new T.Group(); S.holder = new T.Group();
+    S.holder.add(S.spin); S.scene.add(S.holder);
+    S.spin.add(M.root);
+    var sh = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), new T.MeshBasicMaterial({ map: blob, transparent: true, opacity: 0.75, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.003; S.holder.add(sh);
+    // contenido de cada cara: un plano con la textura sobre el "Fondo" y el título arriba (sobre el marco)
+    for (var f = 0; f < SX_F; f++) (function (f) {
+      var bb = M.fondos[f]; if (!bb) return;
+      var c = bb.getCenter(new T.Vector3()), az = Math.atan2(c.x, -c.y); // ángulo de la cara (modelo con Z arriba)
+      var fw = 0.416, fh = bb.max.z - bb.min.z, rr = Math.hypot(c.x, c.y);
+      var canvasF = document.createElement('canvas'); canvasF.width = SXW; canvasF.height = SXH;
+      var texF = new T.CanvasTexture(canvasF); texF.encoding = T.sRGBEncoding; texF.anisotropy = 4;
+      var pf = new T.Mesh(new T.PlaneGeometry(fw, fh), new T.MeshBasicMaterial({ map: texF, toneMapped: false }));
+      var canvasH = document.createElement('canvas'); canvasH.width = 512; canvasH.height = 240;
+      var texH = new T.CanvasTexture(canvasH); texH.encoding = T.sRGBEncoding; texH.anisotropy = 4;
+      var ph = new T.Mesh(new T.PlaneGeometry(0.47, 0.22), new T.MeshBasicMaterial({ map: texH, transparent: true, toneMapped: false }));
+      var hold = new T.Group(); hold.rotation.y = az; // en coordenadas del exhibidor ya parado (Y arriba)
+      pf.position.set(0, (bb.min.z + bb.max.z) / 2, rr + 0.008);
+      ph.position.set(0, 1.735, 0.527 + 0.004);
+      pf.userData.face = f; ph.userData.face = f;
+      hold.add(pf); hold.add(ph); S.spin.add(hold);
+      S.faces.push({ f: f, cF: canvasF, tF: texF, cH: canvasH, tH: texH, key: null, list: [], pick: [pf, ph] });
+    })(f);
+    S.pick = [];
+    S.faces.forEach(function (fc) { S.pick.push.apply(S.pick, fc.pick); });
+    M.root.children.forEach(function (m) { if (m.userData.face != null) S.pick.push(m); });
+    // click / hover sobre el exhibidor
+    var ray = new T.Raycaster(), v2 = new T.Vector2();
+    S.hitFace = function (e) {
+      var r = cv.getBoundingClientRect();
+      v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(v2, S.cam);
+      var h = ray.intersectObjects(S.pick, false)[0];
+      if (!h) return null;
+      var f = h.object.userData.face, fc = S.faces.filter(function (x) { return x.f === f; })[0], p = null;
+      if (fc && fc.list && fc.list.length) { // qué lente se tocó: según la altura en el panel
+        var k = fc.list.length, i = 0;
+        if (k > 1 && h.uv && h.object === fc.pick[0]) i = Math.floor(((1 - h.uv.y) * SXH - SX_PAD) / sxSlots(k));
+        p = fc.list[Math.max(0, Math.min(k - 1, i))];
+      }
+      return { f: f, p: p };
+    };
+    return true;
+  }
+  function exhBlob() { // sombra de contacto en el piso
+    var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d');
+    var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(0,0,0,.85)'); gr.addColorStop(0.5, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(c);
+  }
+  // REPARTO: se muestran los modelos CON STOCK, repartidos parejo en las 6 caras (si son más de 6, hay varios por cara).
+  // Si no hay ninguno con stock, se muestran todos en gris (para que el exhibidor no quede vacío).
+  function exhPlan(S) {
+    var inS = S.items.filter(function (p) { return Z.inStock(p); }), list = inS.length ? inS : S.items;
+    var n = list.length, base = Math.floor(n / SX_F), extra = n % SX_F, k = 0;
+    S.list = list; S.groups = []; S.starts = [];
+    for (var f = 0; f < SX_F; f++) { var c = base + (f < extra ? 1 : 0); S.starts.push(k); S.groups.push(list.slice(k, k + c)); k += c; }
+  }
+  function exhCount(S) { // "03–04 / 11": qué modelos están al frente
+    var f = ((S.idx % SX_F) + SX_F) % SX_F, gr = S.groups[f], n = S.list.length, a = S.starts[f] + 1;
+    return !gr.length ? '— / ' + pad(n) : gr.length === 1 ? pad(a) + ' / ' + pad(n) : pad(a) + '–' + pad(a + gr.length - 1) + ' / ' + pad(n);
+  }
+  function exhFill(S, alive, render) { // dibuja cada cara con sus modelos (solo las que cambiaron)
+    exhPlan(S);
+    S.faces.forEach(function (fc) {
+      var list = S.groups[fc.f], key = list.map(function (p) { return p.id + (Z.inStock(p) ? '+' : '-'); }).join(',');
+      if (fc.key === key) return;
+      fc.key = key; fc.list = list;
+      sxHead(fc.cH.getContext('2d'), fc.cH.width, fc.cH.height, S.co, list); fc.tH.needsUpdate = true;
+      var g = fc.cF.getContext('2d'); sxDraw(g, list, null); fc.tF.needsUpdate = true;
+      Promise.all(list.map(function (p) { return loadImg(tex(p.image)); })).then(function (ims) {
+        if (fc.key !== key || !alive()) return;
+        sxDraw(g, list, ims); fc.tF.needsUpdate = true; render();
+      });
+    });
+  }
+
+  /* ================= TIENDA EN CELULAR: el mismo exhibidor 3D de la PC =================
+     Una pestaña por colección con lentes. De fondo, la foto de la sala de esa colección, desenfocada.
+     Deslizar o tocar los costados gira el exhibidor; tocar un lente del frente abre su ficha.
+     Si el celular no tiene WebGL devuelve false y mobile.js arma el exhibidor plano de antes. */
+  function initMobileStore() {
+    var section = $('#tienda'); if (!section || !T) return false;
+    function cols() { return ALLC.filter(function (c) { return byGroup(c.id).length; }).sort(function (a, b) { return String(a.num).localeCompare(String(b.num)); }); }
+    function roomOf(c) { return c.room || (c.parent && (catOf(c.parent) || {}).room) || ''; }
+    var list = cols(); if (!list.length) return false;
+    var cv = el('canvas', { class: 'ms-gl', 'aria-label': 'Exhibidor de lentes' });
+    var S = { co: list[0], items: [], N: 0, idx: 0, ang: 0, target: 0, raf: 0, last: 0, faces: [] };
+    if (!exhSetup(S, cv, exhBlob())) return false;
+    var bgA = el('img', { class: 'on', alt: '', draggable: 'false' }), bgB = el('img', { alt: '', draggable: 'false' }), bgTop = bgA;
+    var tabs = el('div', { class: 'ms-tabs', role: 'tablist' });
+    var cnt = el('b', { text: '' }), allBtn = el('button', { class: 'ms-all', type: 'button', onclick: function () { GX.open(S.co.id, true); } });
+    var foot = el('div', { class: 'ms-foot' },
+      el('div', { class: 'sx-ctrl ms-ctrl' },
+        el('button', { class: 'sx-arrow', type: 'button', 'aria-label': 'Anterior', onclick: function () { step(-1); } }, '‹'),
+        el('div', { class: 'sx-count' }, cnt, el('span', { text: 'Deslizá para girar' })),
+        el('button', { class: 'sx-arrow', type: 'button', 'aria-label': 'Siguiente', onclick: function () { step(1); } }, '›')),
+      allBtn);
+    var root = el('div', { class: 'ms', id: 'ms' },
+      el('div', { class: 'ms-bg' }, bgA, bgB), el('div', { class: 'ms-vig' }),
+      el('div', { class: 'wrap' }, el('div', { class: 'sec-head' }, el('span', { class: 'num', text: '02' }), el('span', { text: 'La tienda' }), el('span', { class: 'rule' }), el('span', { class: 'aux', text: 'Deslizá y elegí' }))),
+      tabs, cv, foot);
+    section.classList.add('nogl', 'ms-on');
+    section.appendChild(root);
+
+    function render() { S.spin.rotation.y = S.ang * Math.PI / 180; S.r.render(S.scene, S.cam); }
+    function measure() {
+      var w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
+      S.r.setSize(w, h, false);
+      S.cam.aspect = w / h; S.cam.updateProjectionMatrix();
+      // el exhibidor entero (medido del modelo) entre las pestañas y los botones
+      if (!S.box) { S.box = new T.Box3().setFromObject(S.spin); S.size = S.box.getSize(new T.Vector3()); S.mid = S.box.getCenter(new T.Vector3()); }
+      var tanV = Math.tan(S.cam.fov * Math.PI / 360), top = tabs.offsetTop + tabs.offsetHeight + 8, bot = foot.offsetHeight + 10, free = Math.max(0.3, (h - top - bot) / h);
+      var rad = Math.max(S.size.x, S.size.z) / 2;
+      var D = Math.max(rad * 1.04 / (tanV * S.cam.aspect), S.size.y * 1.03 / (2 * tanV * free)) + rad; // + rad: el frente está más cerca de la cámara
+      var midPx = (top + (h - bot)) / 2 - h / 2, shift = midPx / h * 2 * (D - rad) * tanV; // el centro del exhibidor, en el medio del espacio libre
+      S.cam.position.set(0, S.mid.y + shift + 0.12, D); S.cam.lookAt(0, S.mid.y + shift, 0);
+      S.holder.position.set(0, 0, 0);
+      render();
+    }
+    function frame(now) {
+      S.raf = 0;
+      var dt = Math.min(50, (now - S.last) || 16); S.last = now;
+      var diff = S.target - S.ang;
+      if (Math.abs(diff) < 0.03) S.ang = S.target; else S.ang += diff * (1 - Math.exp(-dt / 150));
+      render();
+      if (Math.abs(S.target - S.ang) >= 0.03) S.raf = requestAnimationFrame(frame);
+    }
+    function kick() { if (!S.raf) { S.last = performance.now(); S.raf = requestAnimationFrame(frame); } }
+    function step(d) { S.idx += d; S.target -= d * 360 / SX_F; cnt.textContent = exhCount(S); kick(); }
+    function fill() { exhFill(S, function () { return true; }, render); cnt.textContent = exhCount(S); render(); }
+    function show(c, instant) {
+      S.co = c; S.items = byGroup(c.id); S.N = S.items.length; S.idx = 0;
+      S.target = S.ang = 0; S.faces.forEach(function (fc) { fc.key = null; });
+      fill();
+      allBtn.textContent = S.N === 1 ? 'Ver el modelo en grande' : 'Ver los ' + S.N + ' en grande';
+      Array.prototype.forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-id') === c.id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) tabs.scrollLeft = Math.max(0, b.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2); });
+      var src = roomOf(c), nxt = bgTop === bgA ? bgB : bgA; // fondo: la foto de la sala, con fundido
+      if (src && bgTop.getAttribute('src') !== src) { nxt.src = src; nxt.classList.add('on'); bgTop.classList.remove('on'); bgTop = nxt; }
+    }
+    function buildTabs() {
+      tabs.textContent = '';
+      list.forEach(function (c) {
+        tabs.appendChild(el('button', { type: 'button', role: 'tab', 'data-id': c.id, onclick: function () { show(c); } }, String(c.crmName || c.name || '').toUpperCase()));
+      });
+    }
+    // tocar: frente = abrir el lente; costado = girar. Deslizar a los lados = girar. (El scroll vertical de la página sigue libre.)
+    var dn = null;
+    cv.addEventListener('pointerdown', function (e) { dn = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    cv.addEventListener('pointerup', function (e) {
+      if (!dn) return; var dx = e.clientX - dn.x, dy = e.clientY - dn.y; dn = null;
+      if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.2) { step(dx < 0 ? 1 : -1); return; }
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
+      var hf = S.hitFace(e); if (!hf) return;
+      var d = ((hf.f - S.idx) % SX_F + SX_F) % SX_F; if (d > SX_F / 2) d -= SX_F;
+      if (d === 0) { if (hf.p) PV.open(hf.p.id); } else step(d > 0 ? 1 : -1);
+    });
+    cv.addEventListener('pointercancel', function () { dn = null; });
+    window.addEventListener('resize', measure);
+    document.addEventListener('zaluvo-stock', function () { // llegó stock nuevo del CRM: se rearma con las colecciones y modelos reales
+      list = cols(); if (!list.length) return;
+      buildTabs();
+      var cur = list.filter(function (c) { return c.id === S.co.id; })[0] || list[0], idx = S.idx, ang = S.target;
+      show(cur, true);
+      if (cur.id === S.co.id) { S.idx = idx; S.target = S.ang = ang; cnt.textContent = exhCount(S); render(); }
+    });
+    buildTabs(); measure(); show(list[0], true);
+    if (window.ZALUVO_MOBILE) window.ZALUVO_MOBILE.goTo = function (id) {
+      var c = list.filter(function (x) { return x.id === id; })[0] || list.filter(function (x) { return x.parent === id; })[0];
+      if (c) show(c);
+    };
+    return true;
   }
 
   function initStore() {
@@ -443,12 +784,6 @@
       var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = maxAniso;
       return t;
     }
-    function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-    function fitText(g, txt, maxW, size, weight) {
-      var s = size; g.font = weight + ' ' + s + 'px Montserrat, sans-serif';
-      while (g.measureText(txt).width > maxW && s > 12) { s -= 2; g.font = weight + ' ' + s + 'px Montserrat, sans-serif'; }
-      return s;
-    }
     function drawLogo(g, key, x, y, w) {
       var im = BRAND[key]; if (!im) return 0;
       var h = w * im.height / im.width; g.drawImage(im, x, y, w, h); return h;
@@ -459,16 +794,6 @@
       var a = (t && t.zAspect) || 0.45;
       m.scale.set(m.userData.w, m.userData.w * a, 1);
       m.userData.base = m.scale.clone();
-    }
-    function grayCanvas(im) { // copia en escala de grises y más apagada (modelo sin stock)
-      var c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
-      var g = c.getContext('2d'); g.drawImage(im, 0, 0);
-      try {
-        var d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-        for (var i = 0; i < a.length; i += 4) { var l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) * 0.7 + 30; a[i] = a[i + 1] = a[i + 2] = l; a[i + 3] *= 0.75; }
-        g.putImageData(d, 0, 0);
-      } catch (e) {}
-      return c;
     }
     function ptex(p) {
       if (!texCache[p.id]) {
@@ -505,22 +830,7 @@
     });
 
     /* --- entorno para reflejos: sala neutra cálida (sin colores de neón) --- */
-    var envMap = (function () {
-      var pm = new T.PMREMGenerator(renderer);
-      var es = new T.Scene();
-      es.background = new T.Color(0x1a1714);
-      var mk = function (w, h, x, y, z, ry, rx, col) {
-        var m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col, side: T.DoubleSide }));
-        m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); es.add(m);
-      };
-      for (var i = -3; i <= 3; i++) mk(0.5, 10, i * 2.2, 5, 0, 0, Math.PI / 2, 0xfff1dd);
-      mk(16, 4, 0, 1.5, -8, 0, 0, 0x6b5a48); mk(16, 4, 0, 1.5, 8, Math.PI, 0, 0x4a4038);
-      mk(16, 4, -8, 1.5, 0, Math.PI / 2, 0, 0x8a8178); mk(16, 4, 8, 1.5, 0, -Math.PI / 2, 0, 0x8a8178);
-      mk(16, 16, 0, -1, 0, 0, Math.PI / 2, 0x2b2622);
-      var rt = pm.fromScene(es, 0.04);
-      pm.dispose();
-      return rt.texture;
-    })();
+    var envMap = makeEnv(renderer); XK.envMap = envMap; XK.aniso = maxAniso;
 
     /* --- texturas realistas (jpg livianos, embebidos en img-data.js) --- */
     var TX = {};
@@ -1417,7 +1727,7 @@
       busy = true;
       setTimeout(function () { busy = false; animVs(entryPx() + 4, 2000); }, delay || 0);
     }
-    /* --- SALA DE PUERTAS CON IMAGEN (assets/hall/hall.webp): fondo fiel al diseño + puertas que se abren --- */
+    /* --- SALA DE PUERTAS CON IMAGEN (assets/hall/hall-v2.webp, sin textos: los títulos se escriben acá): fondo fiel al diseño + puertas que se abren --- */
     // coordenadas en px de la imagen (1810 x 869): hoja de cada puerta activa, zona de las apagadas
     var HIMG = { w: 1810, h: 869, doors: [
       { hot: [285, 300, 142, 270] },
@@ -1437,14 +1747,36 @@
         box.style.left = pct(r[0], HIMG.w); box.style.top = pct(r[1], HIMG.h); box.style.width = pct(r[2], HIMG.w); box.style.height = pct(r[3], HIMG.h);
         if (cfg.leaf) {
           var leaf = document.createElement('div'); leaf.className = 'leaf';
-          var im = document.createElement('img'); im.src = 'assets/hall/hall.webp'; im.alt = '';
+          var im = document.createElement('img'); im.src = 'assets/hall/hall-v2.webp'; im.alt = '';
           im.style.width = (HIMG.w / r[2] * 100) + '%'; im.style.left = (-r[0] / r[2] * 100) + '%'; im.style.top = (-r[1] / r[3] * 100) + '%';
-          leaf.appendChild(im); box.appendChild(leaf);
+          leaf.appendChild(im);
+          // Sobre la hoja (gira con la puerta): ícono + rubro. Arriba, en el cartel negro: "COLECCIÓN 0N" y el nombre (el del CRM).
+          var tagEl = document.createElement('div'); tagEl.className = 'h2-tag';
+          tagEl.innerHTML = '<svg viewBox="0 0 64 26" aria-hidden="true"><path d="M3 5h58M6 5v6a9 9 0 0 0 18 0V5M40 5v6a9 9 0 0 0 18 0V5M24 8c3-3 13-3 16 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+          leaf.appendChild(tagEl); box.appendChild(leaf);
+          var head = document.createElement('div'); head.className = 'h2-head';
+          var lab = document.createElement('small'), nm = document.createElement('b');
+          head.appendChild(lab); head.appendChild(nm); box.appendChild(head);
+          box._ttl = { lab: lab, nm: nm, tag: tagEl.querySelector('span') };
         }
         box.addEventListener('click', function () { openDoor(i); });
         hscene.appendChild(box); hdoors.push(box);
       });
     }
+    // Títulos de las puertas: nombre de la colección tal cual está en el CRM, número y rubro. Se reescriben cuando llega el stock.
+    function himgTitles() {
+      hdoors.forEach(function (box, i) {
+        var d = DOORS[i], t = box._ttl; if (!d || !t || !d.col) return;
+        var name = String(d.col.crmName || d.col.name || '').toUpperCase(), n = Math.max(4, name.length);
+        var empty = !!C.fromCrm && !byCat(d.id).length; // el CRM ya contestó y esa colección no tiene lentes
+        t.nm.textContent = name; t.nm.style.fontSize = Math.min(16.5, 90 / (n * 0.7)).toFixed(2) + 'cqw';
+        t.lab.textContent = empty ? 'SIN STOCK' : 'COLECCIÓN ' + String(i).padStart(2, '0');
+        t.tag.textContent = String(d.col.tag || '').toUpperCase().replace(/\s*·\s*/, ' /\n');
+        box.classList.toggle('empty', empty);
+        box.setAttribute('aria-label', name + (empty ? ' · sin stock' : ''));
+      });
+    }
+    if (himg) { himgTitles(); document.addEventListener('zaluvo-stock', himgTitles); }
     function himgFocus(i) { // origen del zoom: centro de esa puerta
       var r = HIMG.doors[i].leaf || HIMG.doors[i].hot;
       hscene.style.transformOrigin = pct(r[0] + r[2] / 2, HIMG.w) + ' ' + pct(r[1] + r[3] * 0.55, HIMG.h);
@@ -1477,118 +1809,9 @@
        Fondo = imagen de la sala (con parallax). A la izquierda el exhibidor de pie (modelo assets/exhibidor.js = .glb),
        que gira de a un modelo con cada click (6 caras: el contenido se va cambiando atrás, así entra cualquier cantidad).
        A la derecha el carrito quieto, con los lentes que vas agregando. */
-    var sala = null, salaOn = false, salaWheelT = 0, SX_F = 6, EXH = null;
+    var sala = null, salaOn = false, salaWheelT = 0;
     function hasRoom(catId) { var c = catOf(catId); return !!(c && c.room); }
 
-    // lee el .glb (sin librerías): mallas con POSITION + índices y los 3 materiales del modelo
-    function exhModel() {
-      if (EXH) return EXH;
-      var b64 = window.ZALUVO_GLB; if (!b64) return null;
-      var bin = atob(b64), u8 = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      var dv = new DataView(u8.buffer), jl = dv.getUint32(12, true);
-      var J = JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + jl)));
-      var B = u8.buffer.slice(20 + jl + 8);
-      function acc(k) {
-        var a = J.accessors[k], bv = J.bufferViews[a.bufferView], o = (bv.byteOffset || 0) + (a.byteOffset || 0);
-        var n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
-        var C = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType];
-        return new C(B.slice(o, o + a.count * n * C.BYTES_PER_ELEMENT));
-      }
-      var mats = (J.materials || []).map(function (m) {
-        var pb = m.pbrMetallicRoughness || {}, c = pb.baseColorFactor || [1, 1, 1, 1], name = m.name || '';
-        if (/LED/i.test(name)) return new T.MeshBasicMaterial({ color: new T.Color(1, 0.42, 0.12), toneMapped: false });
-        if (/marfil|panel/i.test(name)) return new T.MeshBasicMaterial({ color: new T.Color(0.96, 0.92, 0.86) });
-        return new T.MeshStandardMaterial({ color: new T.Color(c[0], c[1], c[2]), metalness: 0.55, roughness: 0.34, envMap: envMap, envMapIntensity: 0.9 });
-      });
-      var root = new T.Group(), fondos = [];
-      J.nodes.forEach(function (n) {
-        if (n.mesh == null) return;
-        J.meshes[n.mesh].primitives.forEach(function (pr) {
-          var g = new T.BufferGeometry();
-          g.setAttribute('position', new T.BufferAttribute(acc(pr.attributes.POSITION), 3));
-          if (pr.indices != null) g.setIndex(new T.BufferAttribute(acc(pr.indices), 1));
-          g = g.toNonIndexed(); g.computeVertexNormals();
-          var m = new T.Mesh(g, mats[pr.material] || mats[0]);
-          m.name = n.name || '';
-          var k = /^(Carcasa|Marco|LED panel|Fondo) (\d)$/.exec(m.name);
-          if (k) m.userData.face = +k[2];
-          if (k && k[1] === 'Fondo') { g.computeBoundingBox(); fondos[+k[2]] = g.boundingBox.clone(); }
-          root.add(m);
-        });
-      });
-      root.rotation.x = -Math.PI / 2; // el modelo viene con Z hacia arriba
-      EXH = { root: root, fondos: fondos };
-      return EXH;
-    }
-    // textura de una cara: panel marfil iluminado, lente sobre estante de vidrio con soportes, nombre, precio y botón
-    var SXW = 512, SXH = 1478, SX_PAD = 34;
-    function sxSlots(k) { return k > 1 ? (SXH - SX_PAD * 2) / k : SXH; }
-    function sxLens(g, im, ok, cx, bottom, maxW, maxH) { // lente apoyado sobre 2 soportes (devuelve la altura usada)
-      [cx - maxW * 0.22, cx + maxW * 0.22].forEach(function (x) {
-        var sw = Math.max(16, maxW * 0.07), shh = Math.max(26, maxH * 0.3);
-        g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x - sw / 2, bottom - shh, sw, shh);
-        g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.5; g.strokeRect(x - sw / 2, bottom - shh, sw, shh);
-      });
-      if (!im) return;
-      var src = ok ? im : grayCanvas(im), iw = src.width, ih = src.height, lw = maxW, lh = lw * ih / iw;
-      if (lh > maxH) { lh = maxH; lw = lh * iw / ih; }
-      g.save(); g.shadowColor = 'rgba(60,35,15,.35)'; g.shadowBlur = 22; g.shadowOffsetY = 12;
-      g.drawImage(src, cx - lw / 2, bottom - Math.max(26, maxH * 0.3) * 0.75 - lh, lw, lh); g.restore();
-    }
-    function sxShelf(g, x, y, w) { // estante de vidrio
-      var sg = g.createLinearGradient(0, y, 0, y + 18);
-      sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.5, '#d8cfc6'); sg.addColorStop(1, '#9d938a');
-      g.save(); g.shadowColor = 'rgba(90,55,20,.3)'; g.shadowBlur = 18; g.shadowOffsetY = 10;
-      g.fillStyle = sg; g.fillRect(x, y, w, 18); g.restore();
-    }
-    // textura de una cara: 1 lente grande (con botón) o varios lentes en estantes, cada uno con su nombre debajo
-    function sxDraw(g, list, imgs) {
-      var w = SXW, h = SXH, k = list.length;
-      var bg = g.createRadialGradient(w / 2, h * 0.32, 20, w / 2, h * 0.4, h * 0.75);
-      bg.addColorStop(0, '#fffaf3'); bg.addColorStop(0.55, '#efe6db'); bg.addColorStop(1, '#d9cdbf');
-      g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      var ed = g.createLinearGradient(0, 0, w, 0); // brillo cálido de los bordes (LED)
-      ed.addColorStop(0, 'rgba(255,150,70,.35)'); ed.addColorStop(0.12, 'rgba(255,150,70,0)'); ed.addColorStop(0.88, 'rgba(255,150,70,0)'); ed.addColorStop(1, 'rgba(255,150,70,.35)');
-      g.fillStyle = ed; g.fillRect(0, 0, w, h);
-      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-      if (!k) { // cara sin modelos
-        g.fillStyle = 'rgba(20,20,20,.18)'; g.font = '900 64px Montserrat, sans-serif'; g.fillText('ZALUVO', w / 2, h / 2);
-        return;
-      }
-      if (k === 1) {
-        var p = list[0], ok = Z.inStock(p), shY = h * 0.44;
-        sxLens(g, imgs && imgs[0], ok, w / 2, shY, w * 0.95, h * 0.2);
-        sxShelf(g, w * 0.04, shY, w * 0.92);
-        g.fillStyle = '#141414'; fitText(g, p.name, w * 0.86, 66, '900'); g.fillText(p.name, w / 2, h * 0.7);
-        g.fillStyle = ok ? '#d9531c' : '#8d8781'; g.font = '700 46px Montserrat, sans-serif'; g.fillText(ok ? fmt(p.price) : 'Sin stock', w / 2, h * 0.7 + 66);
-        var bw = w * 0.66, bh = 92, bx = (w - bw) / 2, by = h * 0.79;
-        rrect(g, bx, by, bw, bh, bh / 2); g.fillStyle = ok ? '#ff6a2b' : '#6d6660'; g.fill();
-        g.fillStyle = '#fff'; g.font = '800 34px Montserrat, sans-serif';
-        g.fillText((ok ? 'VER MODELO' : 'SIN STOCK').split('').join(String.fromCharCode(8202)), w / 2, by + bh / 2 + 12);
-        return;
-      }
-      var sh = sxSlots(k), fs = Math.max(30, Math.min(48, sh * 0.13));
-      list.forEach(function (p, i) {
-        var ok = Z.inStock(p), y0 = SX_PAD + i * sh, shY = y0 + sh * 0.56;
-        sxLens(g, imgs && imgs[i], ok, w / 2, shY, w * 0.86, sh * 0.36);
-        sxShelf(g, w * 0.05, shY, w * 0.9);
-        g.fillStyle = '#141414'; fitText(g, p.name, w * 0.88, fs, '900'); g.fillText(p.name, w / 2, shY + 18 + fs * 1.15);
-        g.fillStyle = ok ? '#d9531c' : '#8d8781'; g.font = '700 ' + Math.round(fs * 0.72) + 'px Montserrat, sans-serif';
-        g.fillText(ok ? fmt(p.price) : 'Sin stock', w / 2, shY + 18 + fs * 1.15 + fs * 0.95);
-        if (i < k - 1) { g.fillStyle = 'rgba(120,95,70,.14)'; g.fillRect(w * 0.12, y0 + sh - 1, w * 0.76, 2); }
-      });
-    }
-    function sxHead(g, w, h, co, list) {
-      g.clearRect(0, 0, w, h); g.textAlign = 'center';
-      var t1 = co.num + ' ', t2 = co.name;
-      fitText(g, t1 + t2, w * 0.92, 92, '900');
-      var tw = g.measureText(t1 + t2).width, x0 = (w - tw) / 2;
-      g.textAlign = 'left'; g.fillStyle = '#ff6a2b'; g.fillText(t1, x0, h * 0.52);
-      g.fillStyle = '#f5f1ea'; g.fillText(t2, x0 + g.measureText(t1).width, h * 0.52);
-      g.textAlign = 'center'; g.fillStyle = '#8f8a84'; g.font = '700 44px Montserrat, sans-serif';
-      g.fillText(list.length === 1 ? list[0].code : list.length ? list.length + ' MODELOS' : '', w / 2, h * 0.86);
-    }
     function salaBuild(catId, di) {
       var co = catOf(catId), items = byCat(catId), N = items.length;
       var S = { cat: catId, co: co, door: di, items: items, N: N, idx: 0, ang: 0, target: 0, raf: 0, last: 0, shown: 0, faces: [], hover: null };
@@ -1614,59 +1837,9 @@
       S.root = root; S.bg = bg; S.cv = cv; S.ctrl = ctrl; S.cnt = cnt;
       S.lenses = lenses; S.cUnits = cUnits; S.cTotal = cTotal;
 
-      /* 3D: renderer propio, transparente, sobre la foto */
-      var M = exhModel();
-      try { S.r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { S.r = null; }
-      if (!S.r || !M) return S;
-      S.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      S.r.outputEncoding = T.sRGBEncoding; S.r.toneMapping = T.ACESFilmicToneMapping; S.r.toneMappingExposure = 1.05;
-      S.scene = new T.Scene();
-      S.cam = new T.PerspectiveCamera(30, 1, 0.1, 50);
-      S.scene.add(new T.HemisphereLight(0xffe6cc, 0x2a1d14, 0.75));
-      var key = new T.DirectionalLight(0xffd2a8, 1.3); key.position.set(3, 4, 5); S.scene.add(key);
-      var rim = new T.DirectionalLight(0xff9a5a, 0.7); rim.position.set(-4, 3, -2); S.scene.add(rim);
-      S.spin = new T.Group(); S.holder = new T.Group();
-      S.holder.add(S.spin); S.scene.add(S.holder);
-      S.spin.add(M.root);
-      var sh = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), new T.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: 0.75, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.003; S.holder.add(sh);
-      // contenido de cada cara: un plano con la textura sobre el "Fondo" y el título arriba (sobre el marco)
-      for (var f = 0; f < SX_F; f++) (function (f) {
-        var bb = M.fondos[f]; if (!bb) return;
-        var c = bb.getCenter(new T.Vector3()), az = Math.atan2(c.x, -c.y); // ángulo de la cara (modelo con Z arriba)
-        var fw = 0.416, fh = bb.max.z - bb.min.z, rr = Math.hypot(c.x, c.y);
-        var canvasF = document.createElement('canvas'); canvasF.width = SXW; canvasF.height = SXH;
-        var texF = new T.CanvasTexture(canvasF); texF.encoding = T.sRGBEncoding; texF.anisotropy = 4;
-        var pf = new T.Mesh(new T.PlaneGeometry(fw, fh), new T.MeshBasicMaterial({ map: texF, toneMapped: false }));
-        var canvasH = document.createElement('canvas'); canvasH.width = 512; canvasH.height = 240;
-        var texH = new T.CanvasTexture(canvasH); texH.encoding = T.sRGBEncoding; texH.anisotropy = 4;
-        var ph = new T.Mesh(new T.PlaneGeometry(0.47, 0.22), new T.MeshBasicMaterial({ map: texH, transparent: true, toneMapped: false }));
-        var hold = new T.Group(); hold.rotation.y = az; // en coordenadas del exhibidor ya parado (Y arriba)
-        pf.position.set(0, (bb.min.z + bb.max.z) / 2, rr + 0.008);
-        ph.position.set(0, 1.735, 0.527 + 0.004);
-        pf.userData.face = f; ph.userData.face = f;
-        hold.add(pf); hold.add(ph); S.spin.add(hold);
-        S.faces.push({ f: f, cF: canvasF, tF: texF, cH: canvasH, tH: texH, key: null, list: [], pick: [pf, ph] });
-      })(f);
-      S.pick = [];
-      S.faces.forEach(function (fc) { S.pick.push.apply(S.pick, fc.pick); });
-      M.root.children.forEach(function (m) { if (m.userData.face != null) S.pick.push(m); });
-      // click / hover sobre el exhibidor
-      var ray = new T.Raycaster(), v2 = new T.Vector2();
-      function hitFace(e) {
-        var r = cv.getBoundingClientRect();
-        v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-        ray.setFromCamera(v2, S.cam);
-        var h = ray.intersectObjects(S.pick, false)[0];
-        if (!h) return null;
-        var f = h.object.userData.face, fc = S.faces.filter(function (x) { return x.f === f; })[0], p = null;
-        if (fc && fc.list && fc.list.length) { // qué lente se tocó: según la altura en el panel
-          var k = fc.list.length, i = 0;
-          if (k > 1 && h.uv && h.object === fc.pick[0]) i = Math.floor(((1 - h.uv.y) * SXH - SX_PAD) / sxSlots(k));
-          p = fc.list[Math.max(0, Math.min(k - 1, i))];
-        }
-        return { f: f, p: p };
-      }
+      /* 3D: renderer propio, transparente, sobre la foto (armado compartido con el celular: exhSetup) */
+      if (!exhSetup(S, cv, blobTex)) return S;
+      var hitFace = S.hitFace;
       cv.addEventListener('pointermove', function (e) { var hf = hitFace(e); cv.style.cursor = hf ? 'pointer' : ''; });
       cv.addEventListener('click', function (e) {
         var hf = hitFace(e); if (!hf || busy) return;
@@ -1682,31 +1855,12 @@
     }
     // REPARTO: se muestran los modelos CON STOCK, repartidos parejo en las 6 caras (si son más de 6, hay varios por cara).
     // Si no hay ninguno con stock, se muestran todos en gris (para que el exhibidor no quede vacío).
-    function salaPlan() {
-      var S = sala, inS = S.items.filter(function (p) { return Z.inStock(p); }), list = inS.length ? inS : S.items;
-      var n = list.length, base = Math.floor(n / SX_F), extra = n % SX_F, k = 0;
-      S.list = list; S.groups = []; S.starts = [];
-      for (var f = 0; f < SX_F; f++) { var c = base + (f < extra ? 1 : 0); S.starts.push(k); S.groups.push(list.slice(k, k + c)); k += c; }
-    }
-    function salaCount() {
-      var S = sala, f = ((S.idx % SX_F) + SX_F) % SX_F, gr = S.groups[f], n = S.list.length, a = S.starts[f] + 1;
-      S.cnt.textContent = !gr.length ? '— / ' + pad(n) : gr.length === 1 ? pad(a) + ' / ' + pad(n) : pad(a) + '–' + pad(a + gr.length - 1) + ' / ' + pad(n);
-    }
+    function salaPlan() { exhPlan(sala); }
+    function salaCount() { sala.cnt.textContent = exhCount(sala); }
     function salaFill() { // dibuja cada cara con sus modelos (solo las que cambiaron)
       var S = sala;
-      salaPlan(); salaCount();
-      S.faces.forEach(function (fc) {
-        var list = S.groups[fc.f], key = list.map(function (p) { return p.id + (Z.inStock(p) ? '+' : '-'); }).join(',');
-        if (fc.key === key) return;
-        fc.key = key; fc.list = list;
-        sxHead(fc.cH.getContext('2d'), fc.cH.width, fc.cH.height, S.co, list); fc.tH.needsUpdate = true;
-        var g = fc.cF.getContext('2d'); sxDraw(g, list, null); fc.tF.needsUpdate = true;
-        Promise.all(list.map(function (p) { return loadImg(tex(p.image)); })).then(function (ims) {
-          if (fc.key !== key || sala !== S) return;
-          sxDraw(g, list, ims); fc.tF.needsUpdate = true; salaRender();
-        });
-      });
-      salaRender();
+      exhFill(S, function () { return sala === S; }, salaRender);
+      salaCount(); salaRender();
     }
     function salaMeasure() {
       var S = sala; if (!S || !S.r) return;
@@ -1801,7 +1955,7 @@
     function openDoor(i) {
       var d = hall.doors[i]; if (!d || busy) return;
       if (sala) { if (sala.cat === d.d.id) return; salaClose(true); }
-      if (!d.d.active) { d.shake = 1; if (hdoors[i]) { hdoors[i].classList.remove('shake'); void hdoors[i].offsetWidth; hdoors[i].classList.add('shake'); } return; }
+      if (!d.d.active || (C.fromCrm && !byCat(d.d.id).length)) { d.shake = 1; if (hdoors[i]) { hdoors[i].classList.remove('shake'); void hdoors[i].offsetWidth; hdoors[i].classList.add('shake'); } return; } // apagada o sin lentes: no se entra
       tip.classList.remove('on');
       lock();
       if (himg && !cur && hasRoom(d.d.id)) { salaOpen(i, d.d.id); return; } // SALA: fondo + exhibidor
@@ -2731,7 +2885,7 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ openProduct: PV.open, openGrid: function (id) { GX.open(id, true); }, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
+  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ sala3d: initMobileStore, openProduct: PV.open, openGrid: function (id) { GX.open(id, true); }, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);

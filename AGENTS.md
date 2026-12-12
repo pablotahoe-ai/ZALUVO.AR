@@ -68,3 +68,11 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - `SITE_URL` (variable de Netlify) admite varias direcciones separadas por coma; la primera es la principal.
   Con el dominio propio: `https://zaluvo.com.ar,https://www.zaluvo.com.ar,https://zaluvo.netlify.app`.
 - Si se agrega otra dirección a la web y no está en `SITE_URL`, el checkout responde "Origen no permitido".
+
+## v3.8 — precios solo del CRM, 4 puertas, celular con exhibidor 3D
+- **Precios:** en el código no hay ningún precio (`unitPrice: 0`, `packs: []`, `priced: false`). `applyWeb()` los carga del CRM. Sin precios, `tx()` devuelve vacío y `computeOrder()` rechaza. `localStorage zlv_web` guarda los últimos precios del CRM para la próxima visita.
+- **Puertas (PC):** el orden de `collections` en `catalog.js` es el orden de las puertas: ACANTILADO, PERLA, ALEM, COSTERA. `nodoor: true` = sin puerta (GÜEMES). La imagen `assets/hall/hall-v2.webp` no tiene textos: los títulos los escribe `himgTitles()` con el nombre del CRM (`col.crmName`). Colección sin lentes = puerta apagada ("SIN STOCK").
+- **El nombre de la colección tiene que ser igual en el CRM y en `catalog.js`** (se comparan sin acentos ni mayúsculas): es lo que une los lentes con su puerta.
+- **Exhibidor 3D compartido:** todo lo que dibuja el exhibidor está fuera de `initStore()` (bloque "EXHIBIDOR 3D DE PIE"): `exhModel`, `exhSetup`, `exhPlan`, `exhFill`, `exhCount`, `sx*`. Lo usan la sala de PC (`salaBuild`) y el celular (`initMobileStore`). Cambiarlo ahí cambia los dos.
+- **Celular:** `initMobileStore()` (app.js) arma pestañas por colección + el exhibidor 3D + la foto de la sala desenfocada. Si no hay WebGL, `mobile.js` usa el exhibidor plano de antes.
+- **Fondos de sala** (`assets/rooms/*.webp`) tienen el nombre pintado en la imagen: si cambia el nombre de una colección hay que rehacer la imagen.

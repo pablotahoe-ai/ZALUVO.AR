@@ -412,6 +412,9 @@
 
   api.start = function (app) {
     try { buildPromos(); } catch (e) { if (window.console) console.error('[ZALUVO mobile] promos', e); }
-    try { startExhibitor(app); } catch (e) { if (window.console) console.error('[ZALUVO mobile] exhibidor', e); }
+    // Exhibidor 3D (el mismo de la PC, lo arma app.js). Si el celular no puede con el 3D, queda el exhibidor plano.
+    var ok3d = false;
+    try { ok3d = !!(app && app.sala3d && app.sala3d()); } catch (e) { if (window.console) console.error('[ZALUVO mobile] exhibidor 3D', e); }
+    if (!ok3d) { try { startExhibitor(app); } catch (e2) { if (window.console) console.error('[ZALUVO mobile] exhibidor', e2); } }
   };
 })();
