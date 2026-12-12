@@ -44,7 +44,7 @@ function parseWeb(v) {
   if (!w || !Array.isArray(w.packs) || !w.packs.length) return null;
   return {
     packs: w.packs.map(function (k) { return { n: String((k && k.n) || '').slice(0, 30), cant: Number(k && k.cant) || 1, precio: Number(k && k.precio) || 0 }; }),
-    gratis: w.gratis == null ? null : Number(w.gratis) || 0, retiro: w.retiro == null ? null : Number(w.retiro) || 0,
+    gratis: w.gratis == null ? null : Number(w.gratis) || 0, retiro: w.retiro == null ? null : Number(w.retiro) || 0, retiroDir: String(w.retiroDir || '').slice(0, 120),
     zonas: Array.isArray(w.zonas) ? w.zonas.map(function (z) { return { n: String((z && z.n) || '').slice(0, 40), cp: Array.isArray(z && z.cp) ? z.cp.map(String) : [], costo: Number(z && z.costo) || 0 }; }) : null,
     ts: Number(w.ts) || 0
   };

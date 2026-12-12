@@ -191,9 +191,9 @@ html.zl-locked{overflow:hidden}
 .h2-head{position:absolute;left:-6%;right:-6%;bottom:100%;height:25%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:Montserrat,sans-serif;text-align:center}
 .h2-head small{display:block;margin-bottom:5.2cqh;font-size:5.4cqw;font-weight:800;letter-spacing:.26em;color:#ff8a3d;text-shadow:0 0 10px rgba(255,138,61,.55);white-space:nowrap}
 .h2-head b{display:flex;align-items:center;justify-content:center;height:17.5cqh;font-weight:900;line-height:1;color:#fdf8f1;text-shadow:0 0 14px rgba(255,200,150,.45);white-space:nowrap}
-.h2-tag{position:absolute;left:0;right:0;top:36%;display:flex;flex-direction:column;align-items:center;gap:6cqh;color:#fff;font-family:Montserrat,sans-serif;text-align:center;pointer-events:none;filter:drop-shadow(0 1px 6px rgba(0,0,0,.6))}
-.h2-tag svg{width:40cqw;height:auto}
-.h2-tag span{font-size:7.2cqw;font-weight:800;line-height:1.15;letter-spacing:.03em;white-space:pre-line}
+.h2-tag{position:absolute;left:0;right:0;top:31%;display:flex;flex-direction:column;align-items:center;gap:6cqh;color:#fff;font-family:Montserrat,sans-serif;text-align:center;pointer-events:none;filter:drop-shadow(0 1px 6px rgba(0,0,0,.6))}
+.h2-tag svg{width:46cqw;height:auto;overflow:visible}
+.h2-tag span{font-size:8.4cqw;font-weight:900;line-height:1.1;letter-spacing:.02em;white-space:pre-line}
 .h2-door.empty .leaf{filter:grayscale(.85) brightness(.55)}
 .h2-door.empty .h2-head small{color:rgba(190,180,168,.8);text-shadow:none}
 .h2-door.empty{cursor:default}
@@ -503,6 +503,15 @@ html.m.gx-lock .wa{display:none}
 .rs .r.dis{color:#d14b12;font-weight:700}
 .rs .r.tot{font-size:24px;font-weight:900;color:var(--ink);border-top:1px solid #e3e0d8;margin-top:8px;padding-top:14px}
 .paysel{display:grid;grid-template-columns:1fr;gap:12px;margin-top:20px}
+.ship-quote{margin:12px 0 0;min-height:20px;font-size:14px;font-weight:800;color:#d14b12;opacity:0;transition:opacity .2s}
+.ship-quote.on{opacity:1}
+.pick-card{display:flex;align-items:center;gap:14px;margin-top:14px;padding:16px;border-radius:16px;border:1.5px solid #e3e0d8;background:#fff;color:var(--ink);text-decoration:none}
+a.pick-card:hover{border-color:var(--ink)}
+.pick-card .pc-ic{flex:none;font-size:24px;line-height:1}
+.pick-card .pc-tx{flex:1;min-width:0}
+.pick-card .pc-tx b{display:block;font-size:15px;font-weight:800}
+.pick-card .pc-tx small{display:block;margin-top:3px;font-size:12px;color:#6b7386}
+.pick-card svg{flex:none;width:18px;height:18px}
 .hold-note{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:14px;background:#fff4ec;border:1px solid #ffd2b8;color:#7a3410;font-size:13px;line-height:1.45;font-weight:600}
 .hold-note svg{width:18px;height:18px;flex:none;margin-top:1px}
 .hold-note.warn{background:#f6f4ee;border-color:#e2ddd0;color:#4a4638;font-weight:500}
@@ -698,7 +707,7 @@ html.m.gx-lock .wa{display:none}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.8 · 12/12/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.9 · 12/12/2026</p>
   </div>
 </footer>
 

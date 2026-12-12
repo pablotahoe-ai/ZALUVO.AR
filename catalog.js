@@ -20,7 +20,7 @@
       city: 'Mar del Plata',
       currency: 'ARS',
       // TODO(Pablo): reemplazar por el WhatsApp oficial de la tienda (formato internacional sin +).
-      whatsapp: '5492235431546',
+      whatsapp: '5491158310854', // por ahora todo el WhatsApp de la web va al de Matías
       // WhatsApp de Matías: a este número el cliente manda el comprobante de pago (formato internacional sin +).
       payWhatsapp: '5491158310854',
       payWhatsappLabel: '+54 9 11 5831-0854',
@@ -197,7 +197,7 @@
     // Envío. TODO(Pablo): valores de ejemplo. Luego se puede reemplazar por cotización real (Andreani / MP Envíos).
     shipping: {
       freeFromUnits: 8, // envío GRATIS a todo el país desde esta cantidad de lentes
-      pickup: { label: 'Retiro en Mar del Plata', cost: 0 },
+      pickup: { label: 'Retiro en Mar del Plata', cost: 0, address: '' },
       zones: [
         { id: 'mdp',  label: 'Mar del Plata',              cost: 3500, cp: [[7600, 7609]] },
         { id: 'amba', label: 'CABA y Gran Buenos Aires',   cost: 6500, cp: [[1000, 1999]] },
@@ -288,6 +288,7 @@
     var sh = CATALOG.shipping;
     if (w.gratis != null) sh.freeFromUnits = Math.max(0, Math.floor(Number(w.gratis) || 0));
     if (w.retiro != null) sh.pickup.cost = Math.max(0, Math.round(Number(w.retiro) || 0));
+    sh.pickup.address = String(w.retiroDir || '').trim().slice(0, 120); // dirección de retiro (la carga el CRM); vacía = se coordina por WhatsApp
     if (Array.isArray(w.zonas) && w.zonas.length) {
       var zones = [];
       w.zonas.forEach(function (z, i) {

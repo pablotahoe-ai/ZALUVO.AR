@@ -74,7 +74,7 @@ function validateCustomer(c, method) {
     notes: clean(c.notes, 300)
   };
   if (out.name.length < 3) throw bad('Nombre inválido');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(out.email)) throw bad('Email inválido');
+  if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(out.email)) throw bad('Email inválido'); // el mail es opcional
   const digits = out.phone.replace(/\D/g, '');
   if (digits.length < 8 || digits.length > 15) throw bad('Teléfono inválido');
   if (out.dni && (out.dni.length < 7 || out.dni.length > 9)) throw bad('DNI inválido');

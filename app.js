@@ -119,12 +119,13 @@
     s.appendChild(u);
     return s;
   }
-  function waLink(msg) {
-    return 'https://wa.me/' + encodeURIComponent(C.store.whatsapp) + '?text=' + encodeURIComponent(msg || C.store.whatsappGreeting);
+  // En PC abre directo WhatsApp Web (sin la pantalla que pregunta "¿abrir la app?"); en celular abre la app.
+  function waUrl(num, msg) {
+    var pc = !(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on);
+    return (pc ? 'https://web.whatsapp.com/send?phone=' + encodeURIComponent(num) + '&text=' : 'https://wa.me/' + encodeURIComponent(num) + '?text=') + encodeURIComponent(msg);
   }
-  function waLinkPay(msg) { // WhatsApp de Matías (comprobantes de pago)
-    return 'https://wa.me/' + encodeURIComponent(C.store.payWhatsapp || C.store.whatsapp) + '?text=' + encodeURIComponent(msg);
-  }
+  function waLink(msg) { return waUrl(C.store.whatsapp, msg || C.store.whatsappGreeting); }
+  function waLinkPay(msg) { return waUrl(C.store.payWhatsapp || C.store.whatsapp, msg); } // comprobantes de pago
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     var a = new Uint8Array(16); crypto.getRandomValues(a);
@@ -1727,6 +1728,30 @@
       busy = true;
       setTimeout(function () { busy = false; animVs(entryPx() + 4, 2000); }, delay || 0);
     }
+    /* Ícono de cada puerta: un armazón distinto por colección, todos con el mismo trazo (marco hueco, como el de la sala original). */
+    var DOOR_ICONS = (function () {
+      function two(lens, hole, extra) { // lente izquierdo + su espejo
+        var half = '<path d="' + lens + '"/>' + (hole ? '<path d="' + hole + '"/>' : '');
+        return half + '<g transform="translate(72,0) scale(-1,1)">' + half + '</g>' + (extra || '');
+      }
+      var rivets = '<circle cx="8.6" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="10.9" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="63.4" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="61.1" cy="9.6" r=".9" fill="currentColor" stroke="none"/>';
+      return {
+        // clásico (el de la sala original): marco grueso tipo wayfarer con remaches
+        costera: two('M4.5 5.5 H31 q2.2 0 3.4 1.6 L36 9 v2.6 l-1.6 -.9 q-1.3 -.5 -1.7 1 L31.4 18 q-1.6 7.5 -9.6 7.5 h-4.6 q-8.2 0 -10 -7.8 L5.6 11.5 3 10.6 V7 q0 -1.5 1.5 -1.5z',
+                     'M11.2 9.8 h15.6 q2.1 0 1.7 2.1 l-1.1 5.6 q-1 4.6 -5.9 4.6 h-4 q-5.2 0 -6.3 -4.8 l-1.2 -5.2 q-.5 -2.3 1.2 -2.3z', rivets),
+        // deportivo marco completo: una sola pantalla envolvente
+        acantilado: '<path d="M3.5 8.2 q32.5 -7 65 0 l1 2.6 -2.4 1.2 -1.6 6.6 q-1.8 6.6 -9.8 6.6 h-6.4 q-6 0 -8.4 -5.2 l-1.5 -3.2 q-1.4 -2.6 -3.4 -2.6 t-3.4 2.6 l-1.5 3.2 q-2.4 5.2 -8.4 5.2 h-6.4 q-8 0 -9.8 -6.6 L4.9 12 2.5 10.8z"/><path d="M10.4 11.6 q25.6 -4.6 51.2 0 l-1.4 5.6 q-1.2 4.4 -6.2 4.4 h-4.6 q-4.2 0 -6 -3.9 l-1.3 -2.9 q-2.2 -4.4 -6.1 -4.4 t-6.1 4.4 l-1.3 2.9 q-1.8 3.900 -6 3.9 h-4.6 q-5 0 -6.2 -4.400z"/>',
+        // femenino playa: redondos
+        perla: '<circle cx="20" cy="14.6" r="11.4"/><circle cx="20" cy="14.6" r="7.4"/><circle cx="52" cy="14.6" r="11.4"/><circle cx="52" cy="14.6" r="7.4"/><path d="M31 11.4 q5 -4.2 10 0"/><path d="M8.800 11.6 L3 9.800 M63.2 11.600 L69 9.800"/>',
+        // femenino urbano: ojo de gato
+        alem: two('M1.8 2.600 q6.200 3.400 13.200 3.400 H30.500 q3.500 0 5.500 3.200 v2.600 l-1.800 -.800 q-1.200 -.300 -1.500 1 L31.400 17.500 q-1.700 8 -10 8 h-3.600 q-8.400 0 -10.600 -8.200 L4.900 9.200z',
+                  'M9.800 9.600 q3.600 .700 6.200 .700 h10.900 q1.900 0 1.600 1.900 l-.900 5 q-.900 4.500 -6 4.500 h-3.200 q-5.300 0 -6.800 -5.100z')
+      };
+    })();
+    function doorIcon(cfg, i) {
+      var d = DOORS[i] || {}, body = DOOR_ICONS[d.id] || DOOR_ICONS.costera;
+      return '<svg viewBox="0 0 72 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+    }
     /* --- SALA DE PUERTAS CON IMAGEN (assets/hall/hall-v2.webp, sin textos: los títulos se escriben acá): fondo fiel al diseño + puertas que se abren --- */
     // coordenadas en px de la imagen (1810 x 869): hoja de cada puerta activa, zona de las apagadas
     var HIMG = { w: 1810, h: 869, doors: [
@@ -1752,7 +1777,7 @@
           leaf.appendChild(im);
           // Sobre la hoja (gira con la puerta): ícono + rubro. Arriba, en el cartel negro: "COLECCIÓN 0N" y el nombre (el del CRM).
           var tagEl = document.createElement('div'); tagEl.className = 'h2-tag';
-          tagEl.innerHTML = '<svg viewBox="0 0 64 26" aria-hidden="true"><path d="M3 5h58M6 5v6a9 9 0 0 0 18 0V5M40 5v6a9 9 0 0 0 18 0V5M24 8c3-3 13-3 16 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+          tagEl.innerHTML = doorIcon(cfg, i) + '<span></span>';
           leaf.appendChild(tagEl); box.appendChild(leaf);
           var head = document.createElement('div'); head.className = 'h2-head';
           var lab = document.createElement('small'), nm = document.createElement('b');
@@ -2581,6 +2606,7 @@
     var modal = $('#modal'), sheet = $('#sheet');
     var st = { method: 'ship', pay: 'transfer', busy: false, calc: null };
     var cust = Object.assign({ name: '', email: '', phone: '', dni: '', province: 'Buenos Aires', city: '', cp: '', address: '', notes: '' }, store.get(K.cust, {}) || {});
+    cust.dni = ''; // el DNI ya no se pide
     var remember = !!store.get(K.cust, null) || true;
     if (store.get('zaluvo.method', null) === 'pickup') st.method = 'pickup';
 
@@ -2624,81 +2650,128 @@
         input = el('input', { id: 'f_' + name, name: name, type: opts.type || 'text', autocomplete: opts.ac || 'on', inputmode: opts.im || null, maxlength: opts.max || 120, placeholder: opts.ph || '' });
         input.value = cust[name] || '';
       }
+      input.addEventListener('input', function () { setErr(name, ''); }); // al corregir, se va el cartel de error
       return el('div', { class: 'f' + (opts.full ? ' full' : ''), 'data-f': name },
         el('label', { for: 'f_' + name, text: label }), input, el('div', { class: 'e' }));
     }
+    /* --- paso 1: quién sos (nombre, celular y mail opcional) --- */
     function stepData() {
       openModal();
-      frame(1, '¿A dónde lo mandamos?', 'Sin cuentas ni contraseñas. Solo lo necesario para que te llegue.');
-      var seg = el('div', { class: 'seg', role: 'radiogroup' },
-        el('button', { class: st.method === 'ship' ? 'on' : '', role: 'radio', 'aria-checked': String(st.method === 'ship'), onclick: function () { readForm(); st.method = 'ship'; stepData(); } },
-          'Envío a domicilio', el('small', { text: 'A todo el país' })),
-        el('button', { class: st.method === 'pickup' ? 'on' : '', role: 'radio', 'aria-checked': String(st.method === 'pickup'), onclick: function () { readForm(); st.method = 'pickup'; stepData(); } },
-          C.shipping.pickup.label, el('small', { text: 'Sin costo · coordinamos por WhatsApp' })));
+      frame(1, 'Tus datos', 'Sin cuentas ni contraseñas. Solo para avisarte por tu pedido.');
       var fields = el('div', { class: 'fields' },
         field('name', 'Nombre y apellido', { full: true, ac: 'name', max: 80 }),
-        field('email', 'Email', { type: 'email', ac: 'email', max: 120 }),
-        field('phone', 'WhatsApp / Teléfono', { type: 'tel', ac: 'tel', im: 'tel', max: 30, ph: '223 1234567' }),
-        field('dni', 'DNI (opcional)', { im: 'numeric', max: 12, ac: 'off' }),
-        st.method === 'ship' ? field('cp', 'Código postal', { ac: 'postal-code', max: 10, ph: '7600' }) : null,
-        st.method === 'ship' ? field('province', 'Provincia', { select: C.provinces }) : null,
-        st.method === 'ship' ? field('city', 'Ciudad', { ac: 'address-level2', max: 60 }) : null,
-        st.method === 'ship' ? field('address', 'Calle, número, piso/depto', { full: true, ac: 'street-address', max: 120 }) : null,
-        field('notes', 'Notas (opcional)', { full: true, area: true, max: 300, ph: 'Horario, referencias…' }));
+        field('phone', 'Celular (WhatsApp)', { full: true, type: 'tel', ac: 'tel', im: 'tel', max: 30, ph: '223 1234567' }),
+        field('email', 'Email (opcional)', { full: true, type: 'email', ac: 'email', max: 120 }));
       var hp = el('div', { class: 'hp', 'aria-hidden': 'true' }, el('label', { for: 'f_company', text: 'Empresa' }), el('input', { id: 'f_company', name: 'company', tabindex: '-1', autocomplete: 'off' }));
       var chk = el('input', { type: 'checkbox', id: 'f_remember' }); chk.checked = remember;
-      append(sheet, [seg, fields, hp,
+      append(sheet, [fields, hp,
         el('label', { class: 'chk', for: 'f_remember' }, chk, 'Recordar mis datos en este dispositivo'),
         el('div', { class: 'acts' },
           el('button', { class: 'linkbtn', text: 'Seguir comprando', onclick: close }),
-          el('button', { class: 'btn btn-dark', onclick: toSummary }, st.method === 'ship' ? 'Calcular envío' : 'Continuar', icon('i-arrow')))]);
+          el('button', { class: 'btn btn-dark', onclick: toDelivery }, 'Continuar', icon('i-arrow')))]);
       var first = sheet.querySelector('input'); if (first && !first.value) setTimeout(function () { first.focus(); }, 60);
     }
     function readForm() {
-      ['name', 'email', 'phone', 'dni', 'cp', 'province', 'city', 'address', 'notes'].forEach(function (k) {
+      ['name', 'email', 'phone', 'cp', 'province', 'city', 'address', 'notes'].forEach(function (k) {
         var f = $('#f_' + k); if (f) cust[k] = f.value.trim();
       });
       var r = $('#f_remember'); if (r) remember = r.checked;
+      var h = $('#f_company'); if (h) st.honeypot = h.value || '';
     }
     function setErr(name, msg) {
       var f = sheet.querySelector('[data-f="' + name + '"]'); if (!f) return;
       f.classList.toggle('err', !!msg); f.querySelector('.e').textContent = msg || '';
     }
-    function validate() {
+    function focusErr() { var e = sheet.querySelector('.f.err input,.f.err select'); if (e) e.focus(); }
+    function validateData() {
       var ok = true;
       function chk(name, cond, msg) { setErr(name, cond ? '' : msg); if (!cond) ok = false; }
       chk('name', cust.name.length >= 3, 'Ingresá tu nombre y apellido');
-      chk('email', /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cust.email), 'Email inválido');
       var d = cust.phone.replace(/\D/g, '');
-      chk('phone', d.length >= 8 && d.length <= 15, 'Teléfono inválido');
-      chk('dni', !cust.dni || /^\d{7,9}$/.test(cust.dni.replace(/\D/g, '')), 'DNI inválido');
-      if (st.method === 'ship') {
-        chk('cp', !!Z.shippingZone(cust.cp), 'Código postal inválido');
-        chk('city', cust.city.length >= 2, 'Ingresá la ciudad');
-        chk('address', cust.address.length >= 4, 'Ingresá la dirección');
-      }
+      chk('phone', d.length >= 8 && d.length <= 15, 'Ingresá tu celular con característica');
+      chk('email', !cust.email || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cust.email), 'Email inválido');
       return ok;
+    }
+    function validateShip() {
+      var ok = true;
+      function chk(name, cond, msg) { setErr(name, cond ? '' : msg); if (!cond) ok = false; }
+      chk('cp', !!Z.shippingZone(cust.cp), 'Código postal inválido');
+      chk('city', cust.city.length >= 2, 'Ingresá la ciudad');
+      chk('address', cust.address.length >= 4, 'Ingresá la dirección');
+      return ok;
+    }
+    function saveCust() { if (remember) { store.set(K.cust, cust); store.set('zaluvo.method', st.method); } else { store.del(K.cust); store.del('zaluvo.method'); } }
+    function toDelivery() {
+      readForm();
+      if (!validateData()) { focusErr(); return; }
+      saveCust();
+      stepDelivery();
+    }
+
+    /* --- paso 2: cómo lo recibís (envío a domicilio o retiro). Los datos de envío se piden solo si elige envío. --- */
+    function mapsUrl(addr) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr); }
+    function stepDelivery() {
+      frame(2, '¿Cómo lo recibís?', 'Elegí envío a domicilio o retiro.');
+      var pk = C.shipping.pickup || {};
+      var seg = el('div', { class: 'seg', role: 'radiogroup' },
+        el('button', { class: st.method === 'ship' ? 'on' : '', role: 'radio', 'aria-checked': String(st.method === 'ship'), onclick: function () { readForm(); st.method = 'ship'; stepDelivery(); } },
+          'Envío a domicilio', el('small', { text: 'A todo el país' })),
+        el('button', { class: st.method === 'pickup' ? 'on' : '', role: 'radio', 'aria-checked': String(st.method === 'pickup'), onclick: function () { readForm(); st.method = 'pickup'; stepDelivery(); } },
+          'Retiro', el('small', { text: pk.cost ? fmt(pk.cost) + ' · Mar del Plata' : 'Sin costo · Mar del Plata' })));
+      var body;
+      if (st.method === 'ship') {
+        var quote = el('p', { class: 'ship-quote', id: 'shipQuote' });
+        body = el('div', null,
+          el('div', { class: 'fields' },
+            field('cp', 'Código postal', { ac: 'postal-code', max: 10, ph: '7600' }),
+            field('province', 'Provincia', { select: C.provinces }),
+            field('city', 'Ciudad', { full: true, ac: 'address-level2', max: 60 }),
+            field('address', 'Calle, número, piso/depto', { full: true, ac: 'street-address', max: 120 }),
+            field('notes', 'Notas (opcional)', { full: true, area: true, max: 300, ph: 'Horario, referencias…' })),
+          quote);
+        var showQuote = function () { // costo del envío, apenas el código postal es válido
+          var cp = ($('#f_cp') || {}).value || '', txt = '', cls = 'ship-quote';
+          if (cp.trim().length >= 4) {
+            try { var c = calc({ method: 'ship', cp: cp.trim() }); txt = 'Envío a ' + c.zone.label + ': ' + (c.shipping === 0 ? 'gratis' : fmt(c.shipping)); cls += ' on'; }
+            catch (e) { txt = ''; }
+          }
+          quote.textContent = txt; quote.className = cls;
+        };
+        setTimeout(function () { var f = $('#f_cp'); if (f) { f.addEventListener('input', showQuote); showQuote(); } }, 0);
+      } else {
+        body = pk.address
+          ? el('a', { class: 'pick-card', href: mapsUrl(pk.address), target: '_blank', rel: 'noopener noreferrer' },
+              el('span', { class: 'pc-ic', 'aria-hidden': 'true', text: '📍' }),
+              el('span', { class: 'pc-tx' }, el('b', { text: pk.address }), el('small', { text: 'Tocá para ver cómo llegar en Google Maps' })),
+              icon('i-arrow'))
+          : el('div', { class: 'pick-card' },
+              el('span', { class: 'pc-ic', 'aria-hidden': 'true', text: '📍' }),
+              el('span', { class: 'pc-tx' }, el('b', { text: 'Retiro en Mar del Plata' }), el('small', { text: 'Coordinamos el punto y el horario por WhatsApp.' })));
+      }
+      append(sheet, [seg, body,
+        el('div', { class: 'acts' },
+          el('button', { class: 'linkbtn', text: '← Mis datos', onclick: function () { readForm(); stepData(); } }),
+          el('button', { class: 'btn btn-dark', onclick: toSummary }, 'Continuar', icon('i-arrow')))]);
     }
     function toSummary() {
       readForm();
-      if (!validate()) { var e = sheet.querySelector('.f.err input,.f.err select'); if (e) e.focus(); return; }
-      if (remember) { store.set(K.cust, cust); store.set('zaluvo.method', st.method); } else { store.del(K.cust); store.del('zaluvo.method'); }
-      st.honeypot = ($('#f_company') || {}).value || '';
+      if (st.method === 'ship' && !validateShip()) { focusErr(); return; }
+      saveCust();
       try { st.calc = calc({ method: st.method, cp: cust.cp }); }
-      catch (e) { setErr('cp', e.message); return; }
+      catch (e) { if (st.method === 'ship') setErr('cp', e.message); else stepError(e.message); return; }
       stepSummary();
     }
 
-    /* --- paso 2: resumen y pago --- */
+    /* --- paso 3: resumen y pago --- */
     function stepSummary() {
       var c = st.calc;
-      frame(2, 'Revisá y pagá', st.method === 'ship' ? 'Envío a ' + cust.city + ' (' + c.zone.label + ')' : C.shipping.pickup.label);
+      frame(3, 'Revisá y pagá', st.method === 'ship' ? 'Envío a ' + cust.address + ', ' + cust.city + ' (' + c.zone.label + ')' : 'Retiro' + (C.shipping.pickup.address ? ' en ' + C.shipping.pickup.address : ' en Mar del Plata'));
       var rs = el('div', { class: 'rs' });
       c.lines.forEach(function (l) {
         append(rs, el('div', { class: 'r' }, el('span', { text: l.qty + ' × ' + l.code + ' ' + l.name + ' · ' + l.colorName }), el('span', { class: 'money', text: fmt(l.total) })));
       });
       if (c.discount) append(rs, el('div', { class: 'r dis' }, el('span', { text: 'Precio pack (ahorrás ' + c.discountPct + '%)' }), el('span', { class: 'money', text: '− ' + fmt(c.discount) })));
-      append(rs, el('div', { class: 'r' }, el('span', { text: 'Envío' }), el('span', { class: 'money', text: c.shipping === 0 ? 'Gratis' : fmt(c.shipping) })));
+      append(rs, el('div', { class: 'r' }, el('span', { text: st.method === 'ship' ? 'Envío' : 'Retiro' }), el('span', { class: 'money', text: c.shipping === 0 ? (st.method === 'ship' ? 'Gratis' : 'Sin costo') : fmt(c.shipping) })));
       append(rs, el('div', { class: 'r tot' }, el('span', { text: 'Total' }), el('span', { class: 'money', text: fmt(c.total) })));
       function payBtn(id, ic, icCls, title, sub) {
         return el('button', { class: st.pay === id ? 'on' : '', role: 'radio', 'aria-checked': String(st.pay === id), onclick: function () { st.pay = id; stepSummary(); } },
@@ -2711,7 +2784,7 @@
           payBtn('transfer', '$', 'tr', 'Transferencia', 'Te damos alias, ' + ((C.store.transfer && C.store.transfer.cbuLabel) || 'CBU') + ' y un código de pedido.')),
         el('p', { class: 'hold-note' }, icon('i-clock'), 'Al confirmar reservamos tus lentes por ' + HOLD_HOURS + ' horas. En ese tiempo transferís y nos mandás el comprobante por WhatsApp.'),
         el('div', { class: 'acts' },
-          el('button', { class: 'linkbtn', text: '← Cambiar datos', onclick: stepData }),
+          el('button', { class: 'linkbtn', text: '← Cambiar entrega', onclick: stepDelivery }),
           payBtnEl)]);
     }
 
@@ -2731,7 +2804,7 @@
       var body = {
         items: cart.map(function (i) { return { id: i.id, color: i.color, qty: i.qty }; }),
         delivery: { method: st.method },
-        customer: cust,
+        customer: st.method === 'ship' ? cust : Object.assign({}, cust, { cp: '', city: '', address: '', notes: '', province: '' }), // retiro: no se mandan datos de envío
         payment: st.pay,
         expectedTotal: st.calc.total,
         clientRequestId: reqId,

@@ -118,7 +118,7 @@ function build(stockData, lista, now) {
     const e = (d.envio && Array.isArray(d.envio.zonas)) ? d.envio : null;
     web = {
       packs: d.packs.map(function (k) { return { n: String(k.n || ''), cant: Number(k.cant) || 1, precio: Number(k.precio) || 0 }; }),
-      gratis: e ? Number(e.gratis) || 0 : null, retiro: e ? Number(e.retiro) || 0 : null,
+      gratis: e ? Number(e.gratis) || 0 : null, retiro: e ? Number(e.retiro) || 0 : null, retiroDir: e ? String(e.retiroDir || '').slice(0, 120) : '',
       zonas: e ? e.zonas.map(function (z) { return { n: String(z.n || ''), cp: cpRanges(z.cp), costo: Number(z.costo) || 0 }; }) : null,
       ts: Number(d.webTs) || 0
     };

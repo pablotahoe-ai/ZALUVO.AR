@@ -76,3 +76,11 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - **Exhibidor 3D compartido:** todo lo que dibuja el exhibidor está fuera de `initStore()` (bloque "EXHIBIDOR 3D DE PIE"): `exhModel`, `exhSetup`, `exhPlan`, `exhFill`, `exhCount`, `sx*`. Lo usan la sala de PC (`salaBuild`) y el celular (`initMobileStore`). Cambiarlo ahí cambia los dos.
 - **Celular:** `initMobileStore()` (app.js) arma pestañas por colección + el exhibidor 3D + la foto de la sala desenfocada. Si no hay WebGL, `mobile.js` usa el exhibidor plano de antes.
 - **Fondos de sala** (`assets/rooms/*.webp`) tienen el nombre pintado en la imagen: si cambia el nombre de una colección hay que rehacer la imagen.
+
+## v3.9 — checkout en 3 pasos, WhatsApp, íconos de puertas
+- **Checkout:** 1) Tus datos (nombre, celular obligatorio, mail opcional) · 2) Entrega (envío a domicilio: CP, provincia, ciudad, dirección, notas, con el costo al instante · retiro: muestra la dirección y abre Google Maps) · 3) Revisá y pagá. El DNI ya no se pide. En retiro no se mandan datos de envío.
+- **Dirección de retiro:** viene del CRM (Precios web → "Dirección de retiro", campo `envio.retiroDir`, publicado como `web.retiroDir`). Vacía = "coordinamos por WhatsApp".
+- **WhatsApp:** `store.whatsapp` = el de Matías (por ahora, todo va ahí). En PC los links abren `web.whatsapp.com/send`; en celular `wa.me` (`waUrl()` en app.js).
+- **Mercado Pago:** no hay link ni botón (decisión del 12/12/2026). Solo transferencia.
+- **Íconos de las puertas:** `DOOR_ICONS` en app.js, uno por colección (id). Colección nueva sin ícono usa el clásico.
+
