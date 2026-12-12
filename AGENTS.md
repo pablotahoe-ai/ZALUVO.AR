@@ -62,3 +62,9 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - `/api/create-order` agrega el pedido al **tablero del CRM como "Nuevo"** con el stock **reservado 2 horas** (`reservaHasta`). Pago por transferencia: el cliente manda el comprobante por WhatsApp y en el CRM se pasa a "En preparación" a mano. Si vence, el stock vuelve solo.
 - **No se usa más**: Google Sheets (`apps-script/`, `L.sheets`) ni Mercado Pago automático (`mp-webhook.js`), quedan en el repo sin uso.
 - Variables de Netlify hoy: `SITE_URL`, `FB_API_KEY`, `FB_STORE_EMAIL`, `FB_STORE_PASSWORD`.
+
+## Dominio propio (v3.7)
+- El checkout (`/api/create-order`) solo acepta pedidos cuyo `Origin` esté en `SITE_URL`.
+- `SITE_URL` (variable de Netlify) admite varias direcciones separadas por coma; la primera es la principal.
+  Con el dominio propio: `https://zaluvo.com.ar,https://www.zaluvo.com.ar,https://zaluvo.netlify.app`.
+- Si se agrega otra dirección a la web y no está en `SITE_URL`, el checkout responde "Origen no permitido".

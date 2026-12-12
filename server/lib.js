@@ -2,7 +2,7 @@
 /*
  * ZALUVO — utilidades del servidor (solo corren en Netlify Functions, nunca en el navegador).
  * Variables de entorno (Netlify → Site settings → Environment variables):
- *   SITE_URL              https://tu-dominio (sin barra final)
+ *   SITE_URL              https://tu-dominio (sin barra final); varias separadas por coma, la primera es la principal
  *   MP_ACCESS_TOKEN       Access Token de producción de Mercado Pago (APP_USR-...)
  *   MP_WEBHOOK_SECRET     "Clave secreta" de Webhooks en el panel de MP (valida la firma x-signature)
  *   SHEETS_WEBHOOK_URL    URL del Web App de Google Apps Script (termina en /exec)
@@ -28,15 +28,23 @@ function env(name, required) {
   return v || '';
 }
 
+// SITE_URL admite varias direcciones separadas por coma (la primera es la principal):
+// https://zaluvo.com.ar,https://www.zaluvo.com.ar,https://zaluvo.netlify.app
+function siteUrls() {
+  return env('SITE_URL', true).split(',').map(u => u.trim().replace(/\/+$/, '')).filter(Boolean);
+}
 function siteUrl() {
-  return env('SITE_URL', true).replace(/\/+$/, '');
+  return siteUrls()[0] || '';
 }
 
-// Solo aceptamos pedidos desde nuestro propio dominio.
+// Solo aceptamos pedidos desde nuestras propias direcciones.
 function sameOrigin(event) {
   const origin = event.headers && (event.headers.origin || event.headers.Origin);
   if (!origin) return true; // algunos navegadores no lo mandan en same-origin; CSP + SameSite cubren el resto
-  try { return new URL(origin).origin === new URL(siteUrl()).origin; } catch (e) { return false; }
+  try {
+    const o = new URL(origin).origin;
+    return siteUrls().some(u => { try { return new URL(u).origin === o; } catch (e) { return false; } });
+  } catch (e) { return false; }
 }
 
 function parseBody(event) {
