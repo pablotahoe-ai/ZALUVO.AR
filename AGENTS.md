@@ -66,7 +66,7 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 ## Dominio propio (v3.7)
 - El checkout (`/api/create-order`) solo acepta pedidos cuyo `Origin` esté en `SITE_URL`.
 - `SITE_URL` (variable de Netlify) admite varias direcciones separadas por coma; la primera es la principal.
-  Con el dominio propio: `https://zaluvo.com.ar,https://www.zaluvo.com.ar,https://zaluvo.netlify.app`.
+  Hoy (v3.10): `https://zaluvo.com.ar,https://www.zaluvo.com.ar`.
 - Si se agrega otra dirección a la web y no está en `SITE_URL`, el checkout responde "Origen no permitido".
 
 ## v3.8 — precios solo del CRM, 4 puertas, celular con exhibidor 3D
@@ -84,3 +84,11 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - **Mercado Pago:** no hay link ni botón (decisión del 12/12/2026). Solo transferencia.
 - **Íconos de las puertas:** `DOOR_ICONS` en app.js, uno por colección (id). Colección nueva sin ícono usa el clásico.
 
+
+## v3.10 — avisos por Telegram
+- **Pedido nuevo:** `create-order` manda al grupo "Zaluvo pedidos" (Telegram) quién compró, qué, cuánto, entrega y link a su WhatsApp (`L.notify`).
+- **Quedan 30 minutos:** `netlify/functions/hold-reminder.js` corre sola cada 10 min (`netlify.toml`). Pedido web en "Nuevo" (sin "Pago recibido") al que le quedan 20–30 min de reserva → mensaje al grupo con link a WhatsApp del cliente con el texto ya escrito. 1 lectura de Firestore por vuelta, no escribe nada.
+- Variables de Netlify: `TG_BOT_TOKEN` (secreta, bot @Zaluvo_pedidos_bot) y `TG_CHAT_ID` (-5205450835). Si faltan, no se avisa y todo lo demás funciona igual.
+- El bot avisa la **reserva**, no el pago: el pago lo confirma Matías en el CRM ("Pago recibido").
+- **Dirección única:** `zaluvo.netlify.app` redirige (301, mismo camino) a `https://zaluvo.com.ar` (`netlify.toml`, primera regla) y ya no está en `SITE_URL`: no se vende desde ahí. `www` → dominio lo hace Netlify (dominio principal).
+- **Celular (v3.10):** botones del hero y "Checkout · $" del paso 3 bajan de línea si no entran (antes se cortaban en pantallas de 360–390 px); los montos del resumen no se parten.

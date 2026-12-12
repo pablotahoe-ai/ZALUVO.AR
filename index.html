@@ -94,7 +94,7 @@ input,select,textarea{font:inherit;color:inherit}
 .hero-title.small{font-size:clamp(36px,4.4vw,70px);letter-spacing:-.01em;line-height:.92}
 .hero-sub{margin-top:26px;font-size:clamp(15px,1.5vw,22px);letter-spacing:.06em;font-weight:500;max-width:760px}
 .hero-sub b{font-weight:800;color:var(--accent)}
-.hero-cta{margin-top:44px;display:flex;gap:14px}
+.hero-cta{margin-top:44px;display:flex;gap:14px;flex-wrap:wrap}
 .hero-copy .anim{opacity:0;transform:translateY(24px)}
 .hero-copy.in .anim{opacity:1;transform:none;transition:opacity .9s var(--ease),transform .9s var(--ease)}
 .hero-copy.in .anim:nth-child(2){transition-delay:.08s}.hero-copy.in .anim:nth-child(3){transition-delay:.16s}.hero-copy.in .anim:nth-child(4){transition-delay:.24s}
@@ -497,6 +497,8 @@ html.m.gx-lock .wa{display:none}
 .chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:13px;color:#3b4254}
 .chk input{width:18px;height:18px;accent-color:var(--ink)}
 .acts{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px}
+.acts{flex-wrap:wrap}.acts .linkbtn{white-space:nowrap}.acts #payNow{flex:1 1 auto;justify-content:center;max-width:100%}
+.rs .r .money{white-space:nowrap;padding-left:12px}
 .linkbtn{font-size:13px;font-weight:700;color:#56607a;text-decoration:underline;text-underline-offset:3px}
 .rs{margin-top:22px;border-radius:18px;background:#fff;border:1.5px solid #e3e0d8;padding:18px 20px}
 .rs .r{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;color:#3b4254}
@@ -707,7 +709,7 @@ a.pick-card:hover{border-color:var(--ink)}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.9 · 12/12/2026</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.10 · 12/12/2026</p>
   </div>
 </footer>
 

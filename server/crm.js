@@ -135,6 +135,12 @@ async function readCrm() {
   return { stock: b.stock, products: b.products, web: b.web, byCode: b.byCode, lista: lista, pedidosExists: pe.exists, pedidosTime: pe.updateTime };
 }
 
+// Solo el tablero (1 lectura). Lo usa el aviso de "quedan 30 minutos".
+async function readPedidos() {
+  const pe = await getDoc('config/pedidos');
+  return (pe.exists && Array.isArray(pe.data.lista)) ? pe.data.lista : [];
+}
+
 // Agrega un pedido al tablero SIN tocar los demás (arrayUnion). Falla con code 'RETRY' si el tablero cambió desde que se leyó
 // (otro pedido al mismo tiempo): quien llama vuelve a leer y a verificar el stock.
 async function appendPedido(np, state) {
@@ -163,4 +169,4 @@ async function ensureCliente(id, c) {
   } catch (e) { return false; }
 }
 
-module.exports = { HOLD_HOURS, configured, readCrm, appendPedido, ensureCliente, build, reserva, dec, decFields, enc, encFields, cpRanges };
+module.exports = { HOLD_HOURS, configured, readCrm, readPedidos, appendPedido, ensureCliente, build, reserva, dec, decFields, enc, encFields, cpRanges };

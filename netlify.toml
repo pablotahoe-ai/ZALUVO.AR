@@ -6,6 +6,17 @@
   node_bundler = "esbuild"
   included_files = ["catalog.js", "server/**"]
 
+# Aviso "quedan 30 minutos" por Telegram (corre solo cada 10 minutos)
+[functions."hold-reminder"]
+  schedule = "*/10 * * * *"
+
+# Dirección única: todo lo que entre por zaluvo.netlify.app va a zaluvo.com.ar (mismo camino)
+[[redirects]]
+  from = "https://zaluvo.netlify.app/*"
+  to = "https://zaluvo.com.ar/:splat"
+  status = 301
+  force = true
+
 # API amigable
 [[redirects]]
   from = "/api/create-order"

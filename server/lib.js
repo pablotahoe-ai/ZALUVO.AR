@@ -3,6 +3,7 @@
  * ZALUVO — utilidades del servidor (solo corren en Netlify Functions, nunca en el navegador).
  * Variables de entorno (Netlify → Site settings → Environment variables):
  *   SITE_URL              https://tu-dominio (sin barra final); varias separadas por coma, la primera es la principal
+ *   TG_BOT_TOKEN / TG_CHAT_ID   (opcionales) bot y grupo de Telegram que reciben el aviso de cada pedido
  *   MP_ACCESS_TOKEN       Access Token de producción de Mercado Pago (APP_USR-...)
  *   MP_WEBHOOK_SECRET     "Clave secreta" de Webhooks en el panel de MP (valida la firma x-signature)
  *   SHEETS_WEBHOOK_URL    URL del Web App de Google Apps Script (termina en /exec)
@@ -29,7 +30,7 @@ function env(name, required) {
 }
 
 // SITE_URL admite varias direcciones separadas por coma (la primera es la principal):
-// https://zaluvo.com.ar,https://www.zaluvo.com.ar,https://zaluvo.netlify.app
+// https://zaluvo.com.ar,https://www.zaluvo.com.ar (zaluvo.netlify.app redirige al dominio y ya no vende)
 function siteUrls() {
   return env('SITE_URL', true).split(',').map(u => u.trim().replace(/\/+$/, '')).filter(Boolean);
 }
@@ -99,6 +100,21 @@ async function fetchWithTimeout(url, opts, ms) {
   finally { clearTimeout(t); }
 }
 
+// Aviso al teléfono: manda un mensaje al grupo de Telegram (TG_BOT_TOKEN + TG_CHAT_ID en Netlify).
+// Es un aviso, no parte del pedido: si falla o no está configurado, el pedido entra igual al CRM.
+async function notify(text) {
+  const token = process.env.TG_BOT_TOKEN, chat = process.env.TG_CHAT_ID;
+  if (!token || !chat) return false;
+  try {
+    const r = await fetchWithTimeout('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 3500), disable_web_page_preview: true })
+    }, 3500);
+    if (!r.ok) console.error('telegram', r.status);
+    return r.ok;
+  } catch (e) { console.error('telegram', e && e.name); return false; }
+}
+
 // Envía una acción al Apps Script de la planilla. Devuelve el JSON de respuesta.
 async function sheets(action, payload) {
   const url = env('SHEETS_WEBHOOK_URL', true);
@@ -120,4 +136,4 @@ function safeEqual(a, b) {
   return A.length === B.length && crypto.timingSafeEqual(A, B);
 }
 
-module.exports = { json, env, siteUrl, sameOrigin, parseBody, clean, validateCustomer, newOrderId, fetchWithTimeout, sheets, safeEqual, bad };
+module.exports = { json, env, siteUrl, sameOrigin, parseBody, clean, validateCustomer, newOrderId, fetchWithTimeout, notify, sheets, safeEqual, bad };

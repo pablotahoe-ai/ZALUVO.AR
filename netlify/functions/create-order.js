@@ -98,6 +98,18 @@ exports.handler = async function (event) {
 
       S.bust();
       await CRM.ensureCliente(cliId, customer);
+      // Aviso al teléfono (Telegram). No frena ni rompe el pedido si falla.
+      const money = function (n) { return '$' + Math.round(n).toLocaleString('es-AR'); };
+      const hh = new Date(np.reservaHasta).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+      await L.notify([
+        '🕶 PEDIDO NUEVO ' + orderId + ' · ' + money(calc.total),
+        customer.name + ' · ' + customer.phone,
+        lines.map(function (l) { return l.cant + '× ' + l.n + (l.cod ? ' (' + l.cod + ')' : ''); }).join('\n'),
+        method === 'pickup' ? 'Retiro' : 'Envío a ' + customer.address + ', ' + customer.city + ' (CP ' + customer.cp + ') · ' + money(calc.shipping || 0),
+        customer.notes ? 'Nota: ' + customer.notes : '',
+        'Transferencia · reservado hasta las ' + hh + ' hs',
+        'https://wa.me/' + (digits.length === 10 ? '549' + digits : digits)
+      ].filter(Boolean).join('\n'));
       return L.json(200, { ok: true, orderId: orderId, total: calc.total, transfer: Z.CATALOG.store.transfer, holdUntil: np.reservaHasta, holdHours: CRM.HOLD_HOURS });
     }
     return L.json(503, { ok: false, error: 'Hay muchos pedidos en este momento. Probá de nuevo.' });
