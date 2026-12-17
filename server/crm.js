@@ -169,4 +169,15 @@ async function ensureCliente(id, c) {
   } catch (e) { return false; }
 }
 
-module.exports = { HOLD_HOURS, configured, readCrm, readPedidos, appendPedido, ensureCliente, build, reserva, dec, decFields, enc, encFields, cpRanges };
+// Visitas de la tienda (v3.11): agrega una visita a la lista del día visitas/AAAA-MM-DD y suma 1 al contador.
+// 1 escritura, sin leer nada. Si el documento no existe, se crea.
+async function appendVisita(dia, rec) {
+  const name = DOCNAME + '/visitas/' + dia;
+  const write = { update: { name: name, fields: {} }, updateMask: { fieldPaths: [] },
+    updateTransforms: [{ fieldPath: 'lista', appendMissingElements: { values: [enc(rec)] } }, { fieldPath: 'n', increment: { integerValue: '1' } }] };
+  const r = await authed(BASE + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [write] }) });
+  if (!r.ok) { const j = await r.json().catch(function () { return {}; }); throw new Error('visitas HTTP ' + r.status + ' ' + ((j.error && j.error.status) || '')); }
+  return true;
+}
+
+module.exports = { HOLD_HOURS, configured, readCrm, readPedidos, appendPedido, appendVisita, ensureCliente, build, reserva, dec, decFields, enc, encFields, cpRanges };

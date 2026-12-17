@@ -195,6 +195,7 @@
     if (ex) ex.qty = Math.min(ex.qty + qty, top);
     else cart.push({ id: id, color: c.id, qty: Math.min(qty, top) });
     saveCart(); renderCart();
+    if (window.ZT) ZT.cart(qty);
     var pill = $('#cartPill'); pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
   }
   function setQty(k, q) {
@@ -719,6 +720,7 @@
     function fill() { exhFill(S, function () { return true; }, render); cnt.textContent = exhCount(S); render(); }
     function show(c, instant) {
       S.co = c; S.items = byGroup(c.id); S.N = S.items.length; S.idx = 0;
+      if (window.ZT) ZT.col(c.parent || c.id);
       S.target = S.ang = 0; S.faces.forEach(function (fc) { fc.key = null; });
       fill();
       allBtn.textContent = S.N === 1 ? 'Ver el modelo en grande' : 'Ver los ' + S.N + ' en grande';
@@ -1936,6 +1938,7 @@
       busy = true; lock(); tip.classList.remove('on');
       if (sala) salaClose(true);
       sala = salaBuild(catId, i);
+      if (window.ZT) ZT.col(catId);
       salaMeasure(); salaFill(); salaCart(); sala.shown = units();
       section.classList.add('sala-on');
       hdoors[i].style.backgroundImage = 'url(' + catOf(catId).room + ')';
@@ -1960,6 +1963,7 @@
     function salaClose(now) {
       if (!sala || (busy && !now)) return;
       var s = sala; sala = null; salaOn = false;
+      if (window.ZT) ZT.col(null);
       if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; }
       s.root.classList.remove('on');
       if (cartOv) cartOv.classList.remove('go');
@@ -2402,6 +2406,7 @@
     }
     function open(pid) {
       var np = Z.findProduct(pid); if (!np) return;
+      if (window.ZT) ZT.mod(np.code || np.id);
       pending = 0;
       show(np);
       lastFocus = document.activeElement;
@@ -2830,6 +2835,7 @@
             } else stepError('No pudimos abrir Mercado Pago.');
           } else {
             clearCart();
+            if (window.ZT) ZT.ped(d.orderId);
             showTransfer(d.orderId, d.total, d.transfer, false, d.holdUntil);
             refreshStock(); // los lentes de este pedido quedaron reservados
           }
@@ -2922,7 +2928,7 @@
     }
 
     return {
-      open: function () { if (!cart.length) return; stepData(); },
+      open: function () { if (!cart.length) return; if (window.ZT) ZT.co(); stepData(); },
       showTransfer: showTransfer,
       result: result
     };

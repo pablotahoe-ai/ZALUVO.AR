@@ -136,4 +136,4 @@ function safeEqual(a, b) {
   return A.length === B.length && crypto.timingSafeEqual(A, B);
 }
 
-module.exports = { json, env, siteUrl, sameOrigin, parseBody, clean, validateCustomer, newOrderId, fetchWithTimeout, notify, sheets, safeEqual, bad };
+module.exports = { json, env, siteUrl, siteUrls, sameOrigin, parseBody, clean, validateCustomer, newOrderId, fetchWithTimeout, notify, sheets, safeEqual, bad };

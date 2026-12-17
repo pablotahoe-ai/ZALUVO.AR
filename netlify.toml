@@ -25,6 +25,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/track"
+  to = "/.netlify/functions/track"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/stock"
   to = "/.netlify/functions/stock"
   status = 200

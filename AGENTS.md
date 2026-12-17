@@ -92,3 +92,11 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - El bot avisa la **reserva**, no el pago: el pago lo confirma Matías en el CRM ("Pago recibido").
 - **Dirección única:** `zaluvo.netlify.app` redirige (301, mismo camino) a `https://zaluvo.com.ar` (`netlify.toml`, primera regla) y ya no está en `SITE_URL`: no se vende desde ahí. `www` → dominio lo hace Netlify (dominio principal).
 - **Celular (v3.10):** botones del hero y "Checkout · $" del paso 3 bajan de línea si no entran (antes se cortaban en pantallas de 360–390 px); los montos del resumen no se parten.
+
+## v3.11 — visitas anónimas (se ven en el CRM, pestaña "Visitas")
+- `track.js` (se carga antes de `mobile.js`/`app.js`): `window.ZT`. Junta por visita: tiempo con la pestaña a la vista, tiempo por colección (solo con `#tienda` en pantalla), modelos abiertos (código CRM), lentes agregados, checkout abierto, pedido hecho. Persona = id al azar en `localStorage zlv_vid`; visita nueva tras 30 min sin volver. Rebote < 2 s no se manda. Se manda con `sendBeacon` al ocultar la página (máx. 8 envíos por visita; el CRM se queda con el último de cada visita `k`).
+- Ganchos en app.js: `ZT.col` (salaOpen/salaClose en PC, `show()` del celular), `ZT.mod` (PV.open), `ZT.cart` (addToCart), `ZT.co` (Checkout.open), `ZT.ped` (pedido creado).
+- **No contar un dispositivo:** `https://zaluvo.com.ar/?nocontar=1` (deshacer `?contar=1`). Tampoco cuenta: archivo local, robots, `navigator.webdriver` (pruebas automáticas: forzarlo a false).
+- `/api/track` → `netlify/functions/track.js`: acepta solo origen de `SITE_URL` (o sin origen), agrega ciudad/provincia/país de Netlify (`x-nf-geo`, aproximado; no guarda IP), 1 escritura con `CRM.appendVisita` en `visitas/AAAA-MM-DD` (hora AR): `lista` (appendMissingElements) + `n` (increment). Topes por instancia: 4000/día y 20/min por conexión.
+- Regla de Firestore (repo crm-zaluvo, `firestore.rules`): el usuario tienda solo puede crear/actualizar `visitas/{dia}` tocando `lista` y `n`. **Las reglas se pegan a mano en la consola de Firebase** (el deploy automático del CRM solo sube el hosting).
+- El CRM (v0.37) lee 1 documento por día del rango (máx. 30) al abrir la pestaña, y una vez por día resume los días de hace 91–120 días (borra `lista`, deja `res`).
