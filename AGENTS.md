@@ -112,3 +112,4 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - `assets/img-data.js` ya no se carga online: `assets/img-brand.js` (solo logos) + `local.js` (en `file://` carga img-data.js para la prueba local).
 - No se precargan las fotos de todos los productos (`doorsReady`): solo las usaban los pósters de los pasillos viejos.
 - La imagen de la sala de puertas y la del carrito (solo PC) usan `data-src` y se cargan en `initStore()`; el celular no las baja.
+- **Videos livianos (v3.13):** quedan 2 videos comprimidos (`hero-1-lite.mp4` ~330 KB y `v-perla-lite.mp4` ~380 KB, campo `lite` en `catalog.js → hero`), con `preload: none`: se descargan solo cuando ese slide se muestra. La portada arranca siempre en el video de ZALUVO. Los videos originales siguen en el repo (USE_VIDEO = true los vuelve a usar).

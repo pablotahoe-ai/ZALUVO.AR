@@ -40,11 +40,12 @@
     // HERO: publicidades. Se reproducen en orden aleatorio y en loop (cuando termina un video pasa a otro al azar).
     // Videos en assets/video/ (1920x1080, sin audio). Los verticales se combinan de a dos en uno horizontal.
     // "image" se usa como póster mientras carga el video (o solo, si no hay video).
+    // v3.13: online solo se usan los videos "lite" (comprimidos, ~350 KB): el resto de los slides es su foto.
     hero: [
-      { video: 'assets/video/hero-1.mp4', image: 'assets/video/hero-1.jpg', kicker: 'Nuevos ingresos · Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
+      { video: 'assets/video/hero-1.mp4', lite: 'assets/video/hero-1-lite.mp4', image: 'assets/video/hero-1.jpg', kicker: 'Nuevos ingresos · Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
       { video: 'assets/video/hero-2.mp4', image: 'assets/video/hero-2.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' },
       // Videos verticales: van de a 2, uno al lado del otro (en celular se ve uno solo, a pantalla completa)
-      { videos: ['assets/video/v-perla.mp4', 'assets/video/v-guemes.mp4'], image: 'assets/video/v-perla.jpg', kicker: 'Colección PERLA', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
+      { videos: ['assets/video/v-perla.mp4', 'assets/video/v-guemes.mp4'], lite: 'assets/video/v-perla-lite.mp4', image: 'assets/video/v-perla.jpg', kicker: 'Colección PERLA', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
       { videos: ['assets/video/v-alem.mp4', 'assets/video/v-atlantico.mp4'], image: 'assets/video/v-alem.jpg', kicker: 'Colección ALEM', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' },
       { videos: ['assets/video/v-amigos.mp4', 'assets/video/v-pareja.mp4'], image: 'assets/video/v-amigos.jpg', kicker: 'Temporada 26/27', title: 'ZALUVO', sub: 'No inventamos productos. Los hacemos deseables.', cta: 'Entrar a la tienda' },
       { videos: ['assets/video/v-ciclista.mp4', 'assets/video/v-lente.mp4'], image: 'assets/video/v-ciclista.jpg', kicker: 'Modelo de volumen', title: '1 es una elección.|4, una oportunidad.', sub: '4 lentes por {p4}. Mezclá modelos.', cta: 'Arrancar el recorrido' }

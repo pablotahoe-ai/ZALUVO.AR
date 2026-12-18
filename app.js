@@ -253,8 +253,10 @@
     slides.forEach(function (s, k) {
       var sl = el('div', { class: 'slide' });
       if (!USE_VIDEO) {
-        if (s.videos) { sl.classList.add('pair'); s.videos.forEach(function (src) { sl.appendChild(lazyImg(src.replace(/\.mp4$/, '.jpg'))); }); }
-        else sl.appendChild(lazyImg(s.image));
+        // los slides con "lite" llevan UN video liviano (~350 KB) que se descarga recién cuando se muestra; el resto, fotos
+        var lite = function (poster) { var lv = el('video', { playsinline: true, preload: 'none', poster: poster, 'data-src': s.lite }); lv.muted = true; lv.loop = true; return lv; };
+        if (s.videos) { sl.classList.add('pair'); s.videos.forEach(function (src, i) { var po = src.replace(/\.mp4$/, '.jpg'); sl.appendChild(i === 0 && s.lite ? lite(po) : lazyImg(po)); }); }
+        else sl.appendChild(s.lite ? lite(s.image) : lazyImg(s.image));
       } else if (s.videos) { // 2 videos verticales, uno al lado del otro; el slide termina cuando termina el más largo
         sl.classList.add('pair');
         var vs = s.videos.map(function (src, i) {
@@ -331,7 +333,7 @@
       var dur = DUR;
       Array.prototype.forEach.call(media.children, function (c, j) {
         c.classList.toggle('on', j === k);
-        if (j === k || j === (k + 1) % media.children.length) Array.prototype.forEach.call(c.querySelectorAll('img[data-src]'), function (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); }); // la que se ve y la siguiente
+        if (j === k || j === (k + 1) % media.children.length) Array.prototype.forEach.call(c.querySelectorAll(j === k ? 'img[data-src],video[data-src]' : 'img[data-src]'), function (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); }); // fotos: la que se ve y la siguiente · video: solo el que se ve
         Array.prototype.forEach.call(c.querySelectorAll('video'), function (v) {
           if (j === k) {
             if (getComputedStyle(v).display === 'none') { v.pause(); return; }
@@ -349,7 +351,7 @@
       clearTimeout(timer);
       if (!USE_VIDEO || (!slides[k].video && !slides[k].videos)) timer = setTimeout(next, DUR);
     }
-    if (slides.length) show(Math.floor(Math.random() * slides.length));
+    if (slides.length) show(USE_VIDEO ? Math.floor(Math.random() * slides.length) : 0); // v3.13: arranca con el video de ZALUVO
   }
 
 
