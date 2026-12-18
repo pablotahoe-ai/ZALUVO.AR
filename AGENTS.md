@@ -100,3 +100,8 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - `/api/track` → `netlify/functions/track.js`: acepta solo origen de `SITE_URL` (o sin origen), agrega ciudad/provincia/país de Netlify (`x-nf-geo`, aproximado; no guarda IP), 1 escritura con `CRM.appendVisita` en `visitas/AAAA-MM-DD` (hora AR): `lista` (appendMissingElements) + `n` (increment). Topes por instancia: 4000/día y 20/min por conexión.
 - Regla de Firestore (repo crm-zaluvo, `firestore.rules`): el usuario tienda solo puede crear/actualizar `visitas/{dia}` tocando `lista` y `n`. **Las reglas se pegan a mano en la consola de Firebase** (el deploy automático del CRM solo sube el hosting).
 - El CRM (v0.37) lee 1 documento por día del rango (máx. 30) al abrir la pestaña, y una vez por día resume los días de hace 91–120 días (borra `lista`, deja `res`).
+
+## v3.12 — orden de puertas, siguiente colección, links directos
+- **Orden:** COSTERA (01), PERLA (02), ALEM (03), ACANTILADO (04) — pedido de Matías (Costera = lo más nuevo; con Acantilado primero la gente miraba solo esa). El orden y el `num` de `catalog.js → collections` mandan en puertas (PC) y pestañas (celular).
+- **Siguiente colección:** PC: botón claro arriba a la izquierda de la sala (`.sala-next`, `salaNextDoor` / `salaSwitch`: apaga la sala, libera el exhibidor 3D compartido y arma la siguiente, sin volver a las puertas; "← Puertas" queda chico abajo). Celular: botón `.ms-next` debajo de "Ver los N en grande" (va a la pestaña siguiente, da la vuelta).
+- **Links directos:** `zaluvo.com.ar/costera`, `/perla`, `/alem`, `/acantilado` (301 a `/?col=...`, en `netlify.toml`) abren la tienda en esa colección; `/tienda` abre la tienda. `linkCol()`/`goLink()` en app.js usan `goStore()`.

@@ -79,20 +79,20 @@
     // TODO(Pablo): asignación de modelos PROVISORIA. Cuando estén las fotos con códigos,
     // poner en cada producto  collection: 'guemes' | 'perla' | 'alem' | 'costera' | 'acantilado' | 'atlantico'.
     collections: [
-      // Con puerta en la sala (PC), de izquierda a derecha: ACANTILADO, PERLA, ALEM, COSTERA (el orden de acá = el orden de las puertas).
+      // Con puerta en la sala (PC), de izquierda a derecha: COSTERA, PERLA, ALEM, ACANTILADO (el orden de acá = el orden de las puertas; v3.12: Costera primera por pedido de Matías).
       // El NOMBRE tiene que ser el mismo que el de la colección en el CRM: así se unen los lentes con su puerta.
-      { id: 'acantilado', room: 'assets/rooms/acantilado.webp', count: 9, door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Full Frame', num: '01', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
-        slogan: 'Seguí tu ritmo.',
-        desc: 'Inspirada en los acantilados del sur de Mar del Plata, ACANTILADO es la colección deportiva de ZALUVO.' },
+      { id: 'costera', room: 'assets/rooms/costera-v2.webp', count: 4, door: 'assets/doors/costera.webp', tag: 'Deportivo · Unisex', num: '01', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
+        slogan: 'El mar marca el ritmo.',
+        desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
       { id: 'perla', room: 'assets/rooms/perla.webp', count: 8, door: 'assets/doors/perla.webp', tag: 'Femenino · Playa', num: '02', name: 'PERLA', segment: 'Femenino / Verano y playa', icon: 'sun', from: 'urbanos',
         slogan: 'El verano te queda bien.',
         desc: 'Inspirada en La Perla, uno de los rincones más emblemáticos de la costa marplatense, PERLA es la colección más fresca y veraniega de ZALUVO.' },
       { id: 'alem', room: 'assets/rooms/alem.webp', count: 6, door: 'assets/doors/alem.webp', tag: 'Femenino · Urbano', num: '03', name: 'ALEM', segment: 'Femenino / Urbano cotidiano', icon: 'cup', from: 'urbanos',
         slogan: 'Todos los días, tu estilo.',
         desc: 'Inspirada en Alem, una de las zonas más reconocidas de Mar del Plata, ALEM es la colección urbana femenina de ZALUVO.' },
-      { id: 'costera', room: 'assets/rooms/costera-v2.webp', count: 4, door: 'assets/doors/costera.webp', tag: 'Deportivo · Unisex', num: '04', name: 'COSTERA', segment: 'Unisex / Deportivo casual', icon: 'wave', from: 'deportivos',
-        slogan: 'El mar marca el ritmo.',
-        desc: 'Inspirada en el viento, el mar y la energía de la costa marplatense, COSTERA es una colección de lentes de sol unisex con personalidad y espíritu libre.' },
+      { id: 'acantilado', room: 'assets/rooms/acantilado.webp', count: 9, door: 'assets/doors/acantilado.webp', tag: 'Deportivo · Full Frame', num: '04', name: 'ACANTILADO', segment: 'Unisex / Deportivo marco completo', icon: 'cliff', from: 'deportivos',
+        slogan: 'Seguí tu ritmo.',
+        desc: 'Inspirada en los acantilados del sur de Mar del Plata, ACANTILADO es la colección deportiva de ZALUVO.' },
       // Sin puerta propia (hoy no tienen lentes en el CRM). nodoor: no se dibuja puerta; parent: se ve dentro de la puerta de esa colección.
       { id: 'guemes', nodoor: true, room: 'assets/rooms/guemes.webp', layout: 'campaign', campaign: 'assets/campaign/guemes.webp', count: 7, door: 'assets/doors/guemes.webp', tag: 'Urbano · Unisex', num: '05', name: 'GÜEMES', segment: 'Urbano / Unisex masculino', icon: 'city', from: 'urbanos',
         slogan: 'La ciudad tiene su estilo.',

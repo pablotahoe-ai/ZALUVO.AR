@@ -164,4 +164,5 @@ html.m .store.ms-on .store-fallback{display:none}
 .ms-foot>*{pointer-events:auto}
 .ms .ms-ctrl{position:static;transform:none;display:flex;align-items:center;gap:14px;margin:0}
 .ms-all{align-self:flex-start;width:calc(100% - 86px);max-width:340px;height:50px;border:0;border-radius:999px;background:#ff6a2b;color:#fff;font:800 12px/1 var(--font);letter-spacing:.16em;text-transform:uppercase;box-shadow:0 10px 26px rgba(255,106,43,.35)}
+.ms-next{align-self:flex-start;width:calc(100% - 86px);max-width:340px;height:46px;border:1px solid rgba(255,255,255,.85);border-radius:999px;background:#f3ece2;color:#14110f;font:800 11px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;box-shadow:0 8px 22px rgba(0,0,0,.35)}
 html.m.gx-lock .ms-gl{visibility:hidden}

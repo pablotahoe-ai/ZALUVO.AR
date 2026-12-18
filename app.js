@@ -679,12 +679,15 @@
     var bgA = el('img', { class: 'on', alt: '', draggable: 'false' }), bgB = el('img', { alt: '', draggable: 'false' }), bgTop = bgA;
     var tabs = el('div', { class: 'ms-tabs', role: 'tablist' });
     var cnt = el('b', { text: '' }), allBtn = el('button', { class: 'ms-all', type: 'button', onclick: function () { GX.open(S.co.id, true); } });
+    // v3.12: botón para pasar a la colección siguiente (las pestañas de arriba mucha gente no las ve)
+    var nextBtn = el('button', { class: 'ms-next', type: 'button', onclick: function () { var n = nextOf(S.co); if (n) show(n); } });
+    function nextOf(c) { var i = list.indexOf(c); return list.length > 1 ? list[(i + 1) % list.length] : null; }
     var foot = el('div', { class: 'ms-foot' },
       el('div', { class: 'sx-ctrl ms-ctrl' },
         el('button', { class: 'sx-arrow', type: 'button', 'aria-label': 'Anterior', onclick: function () { step(-1); } }, '‹'),
         el('div', { class: 'sx-count' }, cnt, el('span', { text: 'Deslizá para girar' })),
         el('button', { class: 'sx-arrow', type: 'button', 'aria-label': 'Siguiente', onclick: function () { step(1); } }, '›')),
-      allBtn);
+      allBtn, nextBtn);
     var root = el('div', { class: 'ms', id: 'ms' },
       el('div', { class: 'ms-bg' }, bgA, bgB), el('div', { class: 'ms-vig' }),
       el('div', { class: 'wrap' }, el('div', { class: 'sec-head' }, el('span', { class: 'num', text: '02' }), el('span', { text: 'La tienda' }), el('span', { class: 'rule' }), el('span', { class: 'aux', text: 'Deslizá y elegí' }))),
@@ -724,6 +727,8 @@
       S.target = S.ang = 0; S.faces.forEach(function (fc) { fc.key = null; });
       fill();
       allBtn.textContent = S.N === 1 ? 'Ver el modelo en grande' : 'Ver los ' + S.N + ' en grande';
+      var nx = nextOf(c); nextBtn.style.display = nx ? '' : 'none';
+      if (nx) nextBtn.textContent = 'Siguiente colección: ' + String(nx.crmName || nx.name || '').toUpperCase() + ' →';
       Array.prototype.forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-id') === c.id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) tabs.scrollLeft = Math.max(0, b.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2); });
       var src = roomOf(c), nxt = bgTop === bgA ? bgB : bgA; // fondo: la foto de la sala, con fundido
       if (src && bgTop.getAttribute('src') !== src) { nxt.src = src; nxt.classList.add('on'); bgTop.classList.remove('on'); bgTop = nxt; }
@@ -1845,6 +1850,9 @@
       var root = el('div', { class: 'sala', 'aria-label': 'Sala ' + co.name });
       var bg = el('div', { class: 'sala-bg' }, el('img', { src: co.room, alt: '', draggable: 'false' }));
       var back = el('button', { class: 'sala-back', type: 'button', onclick: function () { salaClose(); } }, '← Puertas');
+      // v3.12: pasar directo a la colección siguiente (sin volver a las puertas)
+      var nj = salaNextDoor(di), nco = nj >= 0 ? catOf(hall.doors[nj].d.id) : null;
+      var nextBtn = nco ? el('button', { class: 'sala-next', type: 'button', onclick: function () { salaSwitch(nj); } }, 'Siguiente colección: ' + String(nco.crmName || nco.name || '').toUpperCase() + ' →') : null;
       var allBtn = el('button', { class: 'sala-all', type: 'button', onclick: function () { GX.open(catId); } }, 'Ver todos en grande');
       var cv = el('canvas', { class: 'sx-gl', 'aria-label': 'Exhibidor de ' + co.name });
       var w3 = el('div', { class: 'sala-3d' }, cv);
@@ -1859,7 +1867,8 @@
         el('div', { class: 'sc-bar' }, el('div', { class: 'sc-txt' }, cUnits, cTotal),
           el('button', { class: 'sc-go', type: 'button', onclick: function () { goCheckout(); } }, 'Checkout →')),
         el('div', { class: 'sc-basket' }, lenses, el('img', { class: 'sc-img', src: 'assets/ui/cart.webp', alt: '', draggable: 'false' })));
-      append(root, [bg, el('div', { class: 'sala-vig' }), back, allBtn, w3, ctrl, ccart]);
+      append(root, [bg, el('div', { class: 'sala-vig' }), nextBtn, back, allBtn, w3, ctrl, ccart].filter(Boolean));
+      if (nextBtn) root.classList.add('has-next');
       section.querySelector('.store-stage').appendChild(root);
       S.root = root; S.bg = bg; S.cv = cv; S.ctrl = ctrl; S.cnt = cnt;
       S.lenses = lenses; S.cUnits = cUnits; S.cTotal = cTotal;
@@ -1950,6 +1959,35 @@
       himg.classList.add('quick');
       setTimeout(function () { himg.classList.add('zoom', 'fade'); if (sala) sala.root.classList.add('on'); }, 220);
       setTimeout(function () { himg.classList.add('gone'); himg.classList.remove('quick'); busy = false; salaOn = true; }, 1200);
+    }
+    // Puerta siguiente con lentes (da la vuelta). -1 si no hay otra.
+    function salaNextDoor(from) {
+      var n = hall.doors.length;
+      for (var k = 1; k < n; k++) {
+        var j = (from + k) % n, d = hall.doors[j];
+        if (j === from || !d || !d.d || !d.d.active) continue;
+        if (C.fromCrm && !byCat(d.d.id).length) continue;
+        if (!hasRoom(d.d.id)) continue;
+        return j;
+      }
+      return -1;
+    }
+    // Cambiar de sala sin pasar por las puertas: se apaga la actual y entra la otra con un fade.
+    function salaSwitch(j) {
+      if (!sala || busy || j < 0) return;
+      var d = hall.doors[j]; if (!d) return;
+      busy = true;
+      var old = sala; old.root.classList.remove('on');
+      if (old.raf) { cancelAnimationFrame(old.raf); old.raf = 0; }
+      setTimeout(function () {
+        salaDispose(old); // primero se libera el exhibidor 3D (es uno solo, compartido)
+        sala = salaBuild(d.d.id, j);
+        if (window.ZT) ZT.col(d.d.id);
+        salaMeasure(); salaFill(); salaCart(); sala.shown = units();
+        hdoors[j].style.backgroundImage = 'url(' + catOf(d.d.id).room + ')';
+        hdoors[j].classList.add('room');
+        requestAnimationFrame(function () { if (sala) sala.root.classList.add('on'); busy = false; salaOn = true; });
+      }, 450);
     }
     function salaDispose(s) {
       if (s.raf) cancelAnimationFrame(s.raf);
@@ -2964,7 +3002,16 @@
   renderCart();
   initReveal();
   handleParams();
-  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ sala3d: initMobileStore, openProduct: PV.open, openGrid: function (id) { GX.open(id, true); }, goCheckout: goCheckout }); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
+  // v3.12: links directos a la tienda (para Facebook/Instagram): zaluvo.com.ar/costera, /perla, /alem, /acantilado, /tienda (Netlify los manda a /?col=...)
+  function linkCol() { // null = entrada normal · '' = la tienda · 'costera' = esa colección abierta
+    var q = (location.search.match(/[?&]col=([a-z]+)/i) || [])[1];
+    if (!q) return null;
+    q = q.toLowerCase();
+    return ALLC.some(function (c) { return c.id === q; }) ? q : '';
+  }
+  var LINK = linkCol();
+  function goLink() { if (LINK === null) return; setTimeout(function () { goStore(LINK || undefined); }, 300); }
+  if (window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on) Promise.race([stockReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { window.ZALUVO_MOBILE.start({ sala3d: initMobileStore, openProduct: PV.open, openGrid: function (id) { GX.open(id, true); }, goCheckout: goCheckout }); goLink(); }); // MOBILE: exhibidor hexagonal (mobile.js), con los modelos del CRM
   function loadImg(src) {
     return new Promise(function (res) {
       if (!src) return res(null);
@@ -2979,7 +3026,7 @@
     return loadImg(tex(p.image)).then(function (im) { if (im) PIMG[p.id] = im; });
   }));
   Promise.race([Promise.all([fontsReady, brandReady, doorsReady, stockReady]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
-    if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) Store = initStore(); // MOBILE: sin tienda 3D
+    if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) { Store = initStore(); goLink(); } // MOBILE: sin tienda 3D
     renderCart();
   });
 })();

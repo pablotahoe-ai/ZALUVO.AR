@@ -231,6 +231,10 @@ html.zl-locked{overflow:hidden}
 .sala-vig{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,6,5,.35) 0%,rgba(8,6,5,0) 18%,rgba(8,6,5,0) 78%,rgba(8,6,5,.45) 100%)}
 .sala-back{position:absolute;z-index:4;left:clamp(16px,2.4vw,40px);top:86px;height:42px;padding:0 20px;border-radius:999px;background:rgba(14,12,11,.8);border:1px solid rgba(255,255,255,.16);color:#f3ece2;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .25s}
 .sala-back:hover{border-color:rgba(255,106,43,.8)}
+.sala-next{position:absolute;z-index:4;left:clamp(16px,2.4vw,40px);top:86px;height:46px;padding:0 22px;border-radius:999px;background:#f3ece2;border:1px solid #f3ece2;color:#14110f;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 10px 26px rgba(0,0,0,.35);transition:transform .25s var(--ease)}
+.sala-next:hover{transform:translateX(4px)}
+.sala.has-next .sala-all{top:142px}
+.sala.has-next .sala-back{top:194px;height:34px;padding:0 14px;font-size:11px;background:rgba(14,12,11,.55)}
 /* exhibidor de pie */
 .sala-3d{position:absolute;inset:0;z-index:2;perspective:1700px;perspective-origin:50% 42%;pointer-events:none;opacity:0;transform:translateY(26px);transition:opacity .8s ease .25s,transform .9s cubic-bezier(.2,.8,.2,1) .25s}
 .sala.on .sala-3d{opacity:1;transform:none}
@@ -709,7 +713,7 @@ a.pick-card:hover{border-color:var(--ink)}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.11 · 17/12/2026 · Medimos visitas de forma anónima</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.12 · 18/12/2026 · Medimos visitas de forma anónima</p>
   </div>
 </footer>
 

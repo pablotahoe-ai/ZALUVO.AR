@@ -24,6 +24,32 @@
   status = 200
   force = true
 
+# Links directos a la tienda (v3.12): zaluvo.com.ar/costera abre la tienda en esa colección
+[[redirects]]
+  from = "/costera"
+  to = "/?col=costera"
+  status = 301
+
+[[redirects]]
+  from = "/perla"
+  to = "/?col=perla"
+  status = 301
+
+[[redirects]]
+  from = "/alem"
+  to = "/?col=alem"
+  status = 301
+
+[[redirects]]
+  from = "/acantilado"
+  to = "/?col=acantilado"
+  status = 301
+
+[[redirects]]
+  from = "/tienda"
+  to = "/?col=tienda"
+  status = 301
+
 [[redirects]]
   from = "/api/track"
   to = "/.netlify/functions/track"
