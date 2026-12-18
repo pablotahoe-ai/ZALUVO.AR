@@ -82,8 +82,8 @@ input,select,textarea{font:inherit;color:inherit}
 .hero-media .slide.on{opacity:1}
 .hero-media img,.hero-media video{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .hero-media .slide.pair{display:flex;gap:3px;background:#07090f}
-.hero-media .slide.pair video{flex:1 1 0;min-width:0;object-position:50% 45%}
-@media (max-aspect-ratio:1/1){.hero-media .slide.pair video:nth-child(2){display:none}}
+.hero-media .slide.pair video,.hero-media .slide.pair img{flex:1 1 0;min-width:0;object-position:50% 45%}
+@media (max-aspect-ratio:1/1){.hero-media .slide.pair video:nth-child(2),.hero-media .slide.pair img:nth-child(2){display:none}}
 .hero-media .slide.on img{animation:kb 14s linear both}
 @keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.12) translateX(-2%)}}
 .hero::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,var(--ink));pointer-events:none}
@@ -642,8 +642,8 @@ a.pick-card:hover{border-color:var(--ink)}
   <section class="sec store" id="tienda" data-mode="hall" aria-label="La tienda">
     <div class="store-stage" id="storeStage">
       <canvas id="storeCanvas" aria-hidden="true"></canvas>
-      <div class="hall2" id="hall2"><div class="hall2-scene" id="hall2Scene"><img class="h2-bg" src="assets/hall/hall-v2.webp" alt="Sala de puertas ZALUVO"></div></div>
-      <img class="cart-ov" id="cartOv" src="assets/ui/cart.webp" alt="" aria-hidden="true">
+      <div class="hall2" id="hall2"><div class="hall2-scene" id="hall2Scene"><img class="h2-bg" data-src="assets/hall/hall-v2.webp" alt="Sala de puertas ZALUVO"></div></div>
+      <img class="cart-ov" id="cartOv" data-src="assets/ui/cart.webp" alt="" aria-hidden="true">
       <div class="store-head"><div class="wrap"><div class="sec-head"><span class="num">02</span><span>La tienda</span><i></i><span class="aux" id="storeAux">Explorá colecciones</span></div></div></div>
       <div class="hud">
         <div class="hall-only hall-title" id="hallTitle"><h2>Elegí tu pasillo</h2><p>Accesorios para tu estilo de vida.</p></div>
@@ -713,7 +713,7 @@ a.pick-card:hover{border-color:var(--ink)}
       <div><h4>Tienda</h4><a href="#promos" data-jump>Promos</a><br><a href="#tienda" data-jump>Pasillos</a><br><a href="#carrito" data-jump>Carrito</a></div>
       <div><h4>Contacto</h4><a href="mailto:contacto@zaluvo.com.ar">contacto@zaluvo.com.ar</a><br><a id="waFooter" target="_blank" rel="noopener noreferrer">WhatsApp · respondemos 24/7</a><br><a href="mailto:mayoristas@zaluvo.com.ar">Mayoristas</a></div>
     </div>
-    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.12 · 18/12/2026 · Medimos visitas de forma anónima</p>
+    <p class="legal">© ZALUVO · Mar del Plata, Argentina · v3.13 · 18/12/2026 · Medimos visitas de forma anónima</p>
   </div>
 </footer>
 
@@ -770,7 +770,8 @@ a.pick-card:hover{border-color:var(--ink)}
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="catalog.js"></script>
-<script src="assets/img-data.js"></script>
+<script src="assets/img-brand.js"></script>
+<script src="local.js"></script>
 <script src="assets/exhibidor.js"></script>
 <script src="track.js"></script>
 <script src="mobile.js"></script>

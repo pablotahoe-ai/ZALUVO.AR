@@ -245,9 +245,17 @@
     var media = $('#heroMedia'), copy = $('#heroCopy'), dots = $('#heroDots');
     var slides = C.hero || [];
     var DUR = 7000, cur = -1, timer = null;
+    // v3.13: SIN VIDEOS. Cada visita descargaba ~14 MB (los videos de la portada) y eso gasta los créditos de Netlify.
+    // Ahora cada slide es su foto (la misma que usaba el video de portada) y se carga recién cuando se muestra.
+    // Para volver a los videos: USE_VIDEO = true (cuesta ~20 créditos de Netlify cada 100 visitas).
+    var USE_VIDEO = false;
+    function lazyImg(src) { return el('img', { alt: '', 'data-src': src, decoding: 'async' }); }
     slides.forEach(function (s, k) {
       var sl = el('div', { class: 'slide' });
-      if (s.videos) { // 2 videos verticales, uno al lado del otro; el slide termina cuando termina el más largo
+      if (!USE_VIDEO) {
+        if (s.videos) { sl.classList.add('pair'); s.videos.forEach(function (src) { sl.appendChild(lazyImg(src.replace(/\.mp4$/, '.jpg'))); }); }
+        else sl.appendChild(lazyImg(s.image));
+      } else if (s.videos) { // 2 videos verticales, uno al lado del otro; el slide termina cuando termina el más largo
         sl.classList.add('pair');
         var vs = s.videos.map(function (src, i) {
           var pv = el('video', { playsinline: true, preload: i ? 'metadata' : 'auto', poster: src.replace(/\.mp4$/, '.jpg') });
@@ -323,6 +331,7 @@
       var dur = DUR;
       Array.prototype.forEach.call(media.children, function (c, j) {
         c.classList.toggle('on', j === k);
+        if (j === k || j === (k + 1) % media.children.length) Array.prototype.forEach.call(c.querySelectorAll('img[data-src]'), function (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); }); // la que se ve y la siguiente
         Array.prototype.forEach.call(c.querySelectorAll('video'), function (v) {
           if (j === k) {
             if (getComputedStyle(v).display === 'none') { v.pause(); return; }
@@ -338,7 +347,7 @@
       });
       if (changed) renderCopy(slides[k]);
       clearTimeout(timer);
-      if (!slides[k].video && !slides[k].videos) timer = setTimeout(next, DUR);
+      if (!USE_VIDEO || (!slides[k].video && !slides[k].videos)) timer = setTimeout(next, DUR);
     }
     if (slides.length) show(Math.floor(Math.random() * slides.length));
   }
@@ -769,6 +778,8 @@
 
   function initStore() {
     var section = $('#tienda'), stage = $('#storeStage'), canvas = $('#storeCanvas');
+    // v3.13: la sala de puertas y el carrito (solo PC) se descargan recién acá, no en el celular
+    Array.prototype.forEach.call(section.querySelectorAll('img[data-src]'), function (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); });
     var T = window.THREE;
     function fallback() { section.classList.add('nogl'); renderFallback(); return null; }
     if (!T) return fallback();
@@ -3022,9 +3033,9 @@
   var brandReady = Promise.all(['logotipo', 'isologo', 'isotipo'].map(function (k) {
     return loadImg(IMG['brand/' + k]).then(function (im) { if (im) BRAND[k] = im; });
   }));
-  var doorsReady = Promise.all(P.map(function (p) {
-    return loadImg(tex(p.image)).then(function (im) { if (im) PIMG[p.id] = im; });
-  }));
+  // v3.13: ya no se descargan todas las fotos de producto al entrar (eran ~1,5 MB por visita, del catálogo viejo):
+  // solo las usaban los pósters de los pasillos viejos, y hoy todas las colecciones tienen sala. El exhibidor carga las suyas.
+  var doorsReady = Promise.resolve();
   Promise.race([Promise.all([fontsReady, brandReady, doorsReady, stockReady]), new Promise(function (r) { setTimeout(r, 2500); })]).then(function () {
     if (!(window.ZALUVO_MOBILE && window.ZALUVO_MOBILE.on)) { Store = initStore(); goLink(); } // MOBILE: sin tienda 3D
     renderCart();

@@ -105,3 +105,10 @@ Nombres y precios reales · WhatsApp oficial · datos de transferencia · valore
 - **Orden:** COSTERA (01), PERLA (02), ALEM (03), ACANTILADO (04) — pedido de Matías (Costera = lo más nuevo; con Acantilado primero la gente miraba solo esa). El orden y el `num` de `catalog.js → collections` mandan en puertas (PC) y pestañas (celular).
 - **Siguiente colección:** PC: botón claro arriba a la izquierda de la sala (`.sala-next`, `salaNextDoor` / `salaSwitch`: apaga la sala, libera el exhibidor 3D compartido y arma la siguiente, sin volver a las puertas; "← Puertas" queda chico abajo). Celular: botón `.ms-next` debajo de "Ver los N en grande" (va a la pestaña siguiente, da la vuelta).
 - **Links directos:** `zaluvo.com.ar/costera`, `/perla`, `/alem`, `/acantilado` (301 a `/?col=...`, en `netlify.toml`) abren la tienda en esa colección; `/tienda` abre la tienda. `linkCol()`/`goLink()` en app.js usan `goStore()`.
+
+## v3.13 — web liviana (ahorro de créditos de Netlify)
+- Antes cada visita descargaba ~14 MB (videos de portada + `assets/img-data.js` de 2,3 MB + fotos del catálogo viejo). Ahora ~2 MB en celular.
+- **Portada sin videos** (`USE_VIDEO = false` en `initHero`): cada slide usa su foto (`.jpg` del video) y se carga recién cuando se muestra (la actual y la siguiente).
+- `assets/img-data.js` ya no se carga online: `assets/img-brand.js` (solo logos) + `local.js` (en `file://` carga img-data.js para la prueba local).
+- No se precargan las fotos de todos los productos (`doorsReady`): solo las usaban los pósters de los pasillos viejos.
+- La imagen de la sala de puertas y la del carrito (solo PC) usan `data-src` y se cargan en `initStore()`; el celular no las baja.
